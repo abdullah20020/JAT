@@ -37,6 +37,7 @@ Non-secret defaults live in `JobHunter.Web/appsettings.json`. **Never commit sec
 | `Llm:ApiKey` / `Llm:Model` | AI provider (Anthropic Messages API). Without a key CV parsing is unavailable, matching uses rules only, and drafts use a template. |
 | `Smtp:*` | `Host`, `Port`, `Security` (`StartTls`/`SslOnConnect`/`None`), `User`, `Password`, `FromAddress`, `FromName`. Required to send applications. |
 | `JobSources:Greenhouse:Boards` | Greenhouse board tokens to watch (the part after `boards.greenhouse.io/`). |
+| `JobSources:Jooble:*` | `ApiKey` and `Locations` (e.g. `["Egypt","United Arab Emirates"]`). See "Job sources". |
 | `JobSources:Adzuna:*` | `AppId`, `AppKey` (free key at developer.adzuna.com) and `Countries` (e.g. `["gb","us","de"]`). See "Job sources". |
 | `BackgroundJobs:Enabled` / `DiscoveryCron` / `WorkerCount` | Hangfire worker. Default: every 5 minutes, UTC. `Enabled=false` runs the web UI only. |
 | `Storage:KeysRoot` | Where Data Protection keys live (they encrypt users' mailbox passwords). Back this folder up and keep it outside source control and `wwwroot`. On Windows the keys are also DPAPI-protected; on other hosts protect the folder with disk permissions or configure a certificate. Default `App_Data/keys`. |
@@ -71,16 +72,18 @@ dotnet user-secrets set "Smtp:FromAddress" "<from address>"
 |---|---|---|
 | Greenhouse | Public job-board API of the companies you list. | Add board tokens to `JobSources:Greenhouse:Boards`. |
 | Adzuna | Adzuna's official search API, cached for 1 hour. Adzuna covers only: AT, AU, BE, BR, CA, CH, DE, ES, FR, GB, IN, IT, MX, NL, NZ, PL, SG, US, ZA. It does **not** cover Egypt or the Gulf. | Free key, then `user-secrets` for `AppId`/`AppKey`, and set `Countries`. |
-| LinkedIn job alerts (per user) | Each user creates Job Alerts on LinkedIn and connects their own mailbox in **Settings** (Gmail, Yahoo, iCloud or Zoho, with an app password). A background job reads it every 15+ minutes over IMAP, **read-only**, opening only mail sent by `linkedin.com`. Gives title, company, location and the official link (no full description). Jobs found this way are scored for that user even if the title does not fit a search profile. | Nothing in config. Users connect their mailbox in **Settings**. Outlook / Microsoft 365 need OAuth and are not supported. |
+| Job alert emails (per user) | LinkedIn, Indeed, Bayt and Wuzzuf do not offer job data to apps, but all email job alerts. Each user creates alerts on those sites and connects their own mailbox in **Settings** (Gmail, Yahoo, iCloud or Zoho, with an app password). A background job reads it every 15+ minutes over IMAP, **read-only**, opening only mail sent by those four sites. Gives title, company, location and the official link (no full description). Jobs found this way are scored for that user even if the title does not fit a search profile. | Nothing in config. Users connect their mailbox in **Settings**. Outlook / Microsoft 365 need OAuth and are not supported. |
+| Jooble | Jooble's job-search API (aggregator). Covers Egypt, the UAE, Saudi Arabia and other countries; cached for 1 hour. | Request a free key at jooble.org/api/about, then `user-secrets` for `JobSources:Jooble:ApiKey` and set `JobSources:Jooble:Locations`. |
 | Add a job (page) | Paste the details of a job you found yourself. Nothing is fetched from the link. | None. **Discovered Jobs -> Add a job**. |
 
-LinkedIn itself is never scraped and no LinkedIn credentials are stored. LinkedIn applications are always completed by you on linkedin.com.
+No job site is scraped and no site credentials are stored. LinkedIn applications are always completed by you on linkedin.com.
 Jobs are shared by everyone using the same installation, but each user's alert mailbox and the jobs found through it ("leads") belong to that user, and are scored only for them.
 
 ```powershell
 cd src/JobHunter.Web
 dotnet user-secrets set "JobSources:Adzuna:AppId" "<id>"
 dotnet user-secrets set "JobSources:Adzuna:AppKey" "<key>"
+dotnet user-secrets set "JobSources:Jooble:ApiKey" "<key>"
 ```
 
 ## Adding things
@@ -102,3 +105,9 @@ dotnet user-secrets set "JobSources:Adzuna:AppKey" "<key>"
 
 LinkedIn recruitment-post tracking (`RecruitmentPost` table exists), user notifications, and
 FluentValidation/AutoMapper (data annotations and manual mapping are used instead).
+
+## Known limits of the alert-email reader
+
+The parser recognizes the job links in alert emails from LinkedIn, Indeed, Bayt and Wuzzuf. It was written and tested against
+synthetic examples, not real emails. If a site wraps its links in a tracking redirect, or changes its layout, jobs from that
+site will be missed or have a wrong company/location until the parser is adjusted (see `JobAlertParser.cs`, `SourcesTests.cs`).

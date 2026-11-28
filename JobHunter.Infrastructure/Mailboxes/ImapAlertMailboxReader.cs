@@ -11,8 +11,8 @@ using Microsoft.Extensions.Logging;
 namespace JobHunter.Infrastructure.Mailboxes;
 
 /// <summary>
-/// Reads LinkedIn job-alert emails from a user's mailbox over IMAP. Read-only: nothing is marked as read, moved or
-/// deleted. Only messages whose sender is a linkedin.com address are opened. Nothing from the mailbox is logged.
+/// Reads job-alert emails (LinkedIn, Indeed, Bayt, Wuzzuf) from a user's mailbox over IMAP. Read-only: nothing is marked
+/// as read, moved or deleted. Only messages whose sender is one of those sites are opened. Nothing from the mailbox is logged.
 /// </summary>
 public class ImapAlertMailboxReader(ILogger<ImapAlertMailboxReader> logger) : IAlertMailboxReader
 {
@@ -35,16 +35,19 @@ public class ImapAlertMailboxReader(ILogger<ImapAlertMailboxReader> logger) : IA
             await folder.OpenAsync(FolderAccess.ReadOnly, ct);
 
             var since = DateTime.UtcNow.AddDays(-Math.Max(1, c.LookbackDays));
-            var ids = await folder.SearchAsync(SearchQuery.DeliveredAfter(since).And(SearchQuery.FromContains("linkedin.com")), ct);
+            SearchQuery senders = SearchQuery.FromContains(JobAlertParser.SenderDomains[0]);
+            foreach (var d in JobAlertParser.SenderDomains.Skip(1)) senders = senders.Or(SearchQuery.FromContains(d));
+            var ids = await folder.SearchAsync(SearchQuery.DeliveredAfter(since).And(senders), ct);
 
             foreach (var uid in ids.Reverse().Take(MaxMessages))
             {
                 ct.ThrowIfCancellationRequested();
                 var msg = await folder.GetMessageAsync(uid, ct);
                 // The server-side search is a substring match: verify the real sender domain.
-                if (!msg.From.Mailboxes.Any(m => m.Domain.Equals("linkedin.com", StringComparison.OrdinalIgnoreCase) ||
-                                                 m.Domain.EndsWith(".linkedin.com", StringComparison.OrdinalIgnoreCase))) continue;
-                foreach (var job in LinkedInAlertParser.Parse(msg.HtmlBody ?? ""))
+                if (!msg.From.Mailboxes.Any(m => JobAlertParser.SenderDomains.Any(d =>
+                        m.Domain.Equals(d, StringComparison.OrdinalIgnoreCase) ||
+                        m.Domain.EndsWith("." + d, StringComparison.OrdinalIgnoreCase)))) continue;
+                foreach (var job in JobAlertParser.Parse(msg.HtmlBody ?? ""))
                     all.TryAdd(job.ExternalId!, job with { PublishedAt = msg.Date.UtcDateTime });
             }
             await client.DisconnectAsync(true, ct);

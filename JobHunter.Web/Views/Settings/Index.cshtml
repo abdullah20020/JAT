@@ -38,11 +38,12 @@
 @{ var box = ViewBag.Mailbox as JobHunter.Domain.Entities.UserMailbox; }
 <hr class="my-4" />
 <div class="col-lg-7">
-    <h2 class="h5">LinkedIn job alerts</h2>
+    <h2 class="h5">Job alerts (LinkedIn, Indeed, Bayt, Wuzzuf)</h2>
     <p class="small text-muted">
-        JobHunter cannot read LinkedIn directly. Instead, create <strong>Job Alerts</strong> on LinkedIn (Jobs &rarr; search &rarr; Set alert, by email),
-        and connect the mailbox that receives them. JobHunter reads <strong>only emails sent by linkedin.com</strong>, <strong>read-only</strong>
-        (nothing is marked read, moved or deleted), and finds the job title, company, location and link in them. Jobs from your alerts are scored for you.
+        These sites do not offer job data to apps, but they all email <strong>job alerts</strong>. Create alerts on the sites you use
+        (LinkedIn, Indeed, Bayt, Wuzzuf) and connect the mailbox that receives them. JobHunter reads <strong>only emails sent by those four sites</strong>,
+        <strong>read-only</strong> (nothing is marked read, moved or deleted), and finds the job title, company, location and link in them.
+        Jobs from your alerts are scored for you, and you apply on the site itself.
         Your app password is stored encrypted and you can disconnect at any time. Use an <strong>app password</strong>, never your normal password.
     </p>
 
@@ -75,7 +76,7 @@
         </div>
         <ul class="small text-muted ps-3">
             @foreach (var p in MailProviders.All) { <li><strong>@p.Name:</strong> @p.Help</li> }
-            <li>Outlook / Microsoft 365 mailboxes are not supported (they require OAuth). Forward your LinkedIn alerts to a Gmail address instead.</li>
+            <li>Outlook / Microsoft 365 mailboxes are not supported (they require OAuth). Forward your job alerts to a Gmail address instead.</li>
         </ul>
         <div class="form-check mb-3">
             <input type="hidden" name="enabled" value="false" />

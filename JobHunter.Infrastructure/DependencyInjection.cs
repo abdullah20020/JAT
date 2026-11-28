@@ -71,6 +71,15 @@ public static class DependencyInjection
             http.DefaultRequestHeaders.UserAgent.ParseAdd("JobHunter/1.0");
         });
 
+        services.Configure<JoobleOptions>(config.GetSection("JobSources:Jooble"));
+        services.AddHttpClient<IJobSource, JoobleJobSource>((sp, http) =>
+        {
+            var o = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<JoobleOptions>>().Value;
+            http.BaseAddress = new Uri(o.BaseUrl);
+            http.Timeout = TimeSpan.FromSeconds(30);
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("JobHunter/1.0");
+        });
+
         // Per-user mailboxes: credentials are encrypted with Data Protection; keys live outside the database.
         var keysPath = config["Storage:KeysRoot"] ?? "App_Data/keys";
         keysPath = Path.GetFullPath(Path.IsPathRooted(keysPath) ? keysPath : Path.Combine(contentRoot, keysPath));

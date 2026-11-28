@@ -35,7 +35,7 @@ public class LinkedInAlertParserTests
     [Fact]
     public void Extracts_each_job_once_with_clean_link()
     {
-        var jobs = LinkedInAlertParser.Parse(Email);
+        var jobs = JobAlertParser.Parse(Email);
         Assert.Equal(2, jobs.Count);
 
         var a = jobs.Single(j => j.ExternalId == "li:3912345678");
@@ -49,7 +49,7 @@ public class LinkedInAlertParserTests
     [Fact]
     public void Splits_company_and_location_on_one_line()
     {
-        var b = LinkedInAlertParser.Parse(Email).Single(j => j.ExternalId == "li:3999999999");
+        var b = JobAlertParser.Parse(Email).Single(j => j.ExternalId == "li:3999999999");
         Assert.Equal("Backend Engineer", b.Title);
         Assert.Equal("Beta Ltd", b.CompanyName);
         Assert.Equal("Remote", b.Location);
@@ -58,7 +58,7 @@ public class LinkedInAlertParserTests
     [Fact]
     public void Ignores_non_linkedin_links_and_buttons()
     {
-        var jobs = LinkedInAlertParser.Parse(Email);
+        var jobs = JobAlertParser.Parse(Email);
         Assert.DoesNotContain(jobs, j => j.Title == "Fake Job");
         Assert.DoesNotContain(jobs, j => j.Title.StartsWith("See all", StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain(jobs, j => j.Title == "View job");
@@ -67,7 +67,7 @@ public class LinkedInAlertParserTests
     [Theory]
     [InlineData("")]
     [InlineData("<html><body>no links</body></html>")]
-    public void Empty_or_linkless_email_gives_no_jobs(string html) => Assert.Empty(LinkedInAlertParser.Parse(html));
+    public void Empty_or_linkless_email_gives_no_jobs(string html) => Assert.Empty(JobAlertParser.Parse(html));
 }
 
 public class AdzunaParseTests
