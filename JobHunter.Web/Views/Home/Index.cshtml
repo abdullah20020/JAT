@@ -1,0 +1,52 @@
+@using JobHunter.Application.Dashboard
+@using JobHunter.Domain.Enums
+@model DashboardStats
+@{ ViewData["Title"] = "Dashboard"; }
+<h1 class="h3 mb-4">Dashboard</h1>
+
+<div class="row g-3 mb-4">
+    @foreach (var (label, value, link, hint) in new (string, int, string, string?)[] {
+        ("Total discovered jobs", Model.TotalDiscovered, Url.Action("Index", "Jobs")!, null),
+        ("New jobs (24h)", Model.NewJobs, Url.Action("Index", "Jobs", new { days = 1 })!, null),
+        ("Matching jobs", Model.MatchingJobs, Url.Action("Index", "Matches", new { minScore = Model.MatchThreshold })!, $"score ≥ {Model.MatchThreshold}%"),
+        ("Applications sent", Model.ApplicationsSent, Url.Action("Index", "Applications", new { status = ApplicationStatus.Applied })!, null),
+        ("Pending approval", Model.PendingApproval, Url.Action("Index", "Applications", new { status = ApplicationStatus.PendingApproval })!, null),
+        ("Failed applications", Model.FailedApplications, Url.Action("Index", "Applications", new { status = ApplicationStatus.Failed })!, null),
+        ("Interview opportunities", Model.Interviews, Url.Action("Index", "Applications", new { status = ApplicationStatus.Interview })!, null) })
+    {
+        <div class="col-6 col-md-4 col-xl-3">
+            <a href="@link" class="card text-center h-100 text-decoration-none text-reset">
+                <div class="card-body">
+                    <div class="display-6">@value</div>
+                    <div class="text-muted small">@label</div>
+                    @if (hint is not null) { <div class="text-muted" style="font-size:.75rem">@hint</div> }
+                </div>
+            </a>
+        </div>
+    }
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-6"><div class="card h-100"><div class="card-body">
+        <h2 class="h6">Awaiting your approval</h2>
+        @if (Model.AwaitingApproval.Count == 0) { <span class="text-muted small">Nothing waiting.</span> }
+        <ul class="list-unstyled mb-0">
+        @foreach (var a in Model.AwaitingApproval)
+        {
+            <li class="d-flex justify-content-between py-1"><span>@a.Job.Title <span class="text-muted">· @a.Job.CompanyName</span></span>
+                <a asp-controller="Applications" asp-action="Details" asp-route-id="@a.Id" class="btn btn-sm btn-outline-primary">Review</a></li>
+        }
+        </ul>
+    </div></div></div>
+    <div class="col-lg-6"><div class="card h-100"><div class="card-body">
+        <h2 class="h6">Top matches</h2>
+        @if (Model.TopMatches.Count == 0) { <span class="text-muted small">No matches yet. Upload a CV, add a search profile and wait for the next discovery run (every 5 minutes).</span> }
+        <ul class="list-unstyled mb-0">
+        @foreach (var m in Model.TopMatches)
+        {
+            <li class="d-flex justify-content-between py-1"><span>@m.Job.Title <span class="text-muted">· @m.Job.CompanyName</span></span>
+                <a asp-controller="Matches" asp-action="Details" asp-route-id="@m.Id"><span class="badge text-bg-@(m.MatchScore >= 80 ? "success" : "secondary")">@m.MatchScore%</span></a></li>
+        }
+        </ul>
+    </div></div></div>
+</div>

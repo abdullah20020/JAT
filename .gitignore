@@ -1,0 +1,8 @@
+bin/
+obj/
+.vs/
+*.user
+logs/
+**/App_Data/
+appsettings.*.local.json
+secrets.json

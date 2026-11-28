@@ -1,0 +1,100 @@
+@using JobHunter.Domain.Enums
+@model JobHunter.Domain.Entities.JobApplication
+@{
+    ViewData["Title"] = "Application: " + Model.Job.Title;
+    var isEmail = Model.ApplicationChannel == ApplicationChannel.Email;
+    var editable = Model.Status is ApplicationStatus.PendingApproval or ApplicationStatus.ReadyToApply or ApplicationStatus.Failed;
+    var sending = Model.ExternalReference == "sending";
+}
+<a asp-action="Index" class="small">&larr; Applications</a>
+<div class="d-flex justify-content-between align-items-start my-2">
+    <div>
+        <h1 class="h3 mb-1">@Model.Job.Title</h1>
+        <div class="text-muted">@Model.Job.CompanyName · @(Model.Job.Location ?? "-")</div>
+    </div>
+    <div class="text-end">
+        <span class="badge text-bg-secondary fs-6">@Model.Status</span><br />
+        @if (Model.MatchResult is not null) { <a asp-controller="Matches" asp-action="Details" asp-route-id="@Model.MatchResult.Id" class="small">Match @Model.MatchResult.MatchScore%</a> }
+    </div>
+</div>
+
+@if (Model.Status == ApplicationStatus.Failed)
+{
+    <div class="alert alert-danger">Sending failed: @Model.FailureReason</div>
+}
+@if (sending)
+{
+    <div class="alert alert-info">This email is being sent.</div>
+}
+
+<div class="mb-3">
+    <a asp-controller="Jobs" asp-action="Details" asp-route-id="@Model.JobId" class="btn btn-outline-secondary btn-sm">View job</a>
+    @if (!isEmail && !string.IsNullOrEmpty(Model.Job.JobUrl))
+    {
+        <a href="@Model.Job.JobUrl" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">Open official application page</a>
+    }
+</div>
+
+@if (isEmail)
+{
+    <p class="small text-muted">Recipient (taken from the job posting, not editable): <strong>@Model.RecipientEmail</strong>. Your active CV is attached automatically and replies go to your account email.</p>
+}
+else
+{
+    <div class="alert alert-secondary small">
+        JobHunter does not submit applications on this channel. Apply on the official page, using the cover letter below if useful,
+        then record it here. Answer any screening questions yourself.
+    </div>
+}
+
+@if (editable && !sending)
+{
+    <form asp-action="Save" asp-route-id="@Model.Id" method="post">
+        @if (isEmail)
+        {
+            <div class="mb-3"><label class="form-label" for="subject">Subject</label><input id="subject" name="subject" class="form-control" maxlength="150" value="@Model.EmailSubject" /></div>
+            <div class="mb-3"><label class="form-label" for="body">Email body</label><textarea id="body" name="body" class="form-control" rows="9" maxlength="2500">@Model.EmailBody</textarea></div>
+        }
+        <div class="mb-3"><label class="form-label" for="coverLetter">Cover letter</label><textarea id="coverLetter" name="coverLetter" class="form-control" rows="10" maxlength="4000">@Model.CoverLetter</textarea></div>
+        <button class="btn btn-outline-primary">Save changes</button>
+    </form>
+}
+else
+{
+    @if (isEmail) { <div class="card mb-3"><div class="card-body"><h2 class="h6">@Model.EmailSubject</h2><div style="white-space:pre-wrap">@Model.EmailBody</div></div></div> }
+    @if (!string.IsNullOrWhiteSpace(Model.CoverLetter)) { <div class="card mb-3"><div class="card-body"><h2 class="h6">Cover letter</h2><div style="white-space:pre-wrap">@Model.CoverLetter</div></div></div> }
+}
+
+<div class="d-flex flex-wrap gap-2 my-3">
+    @if (Model.Status == ApplicationStatus.PendingApproval)
+    {
+        <form asp-action="Approve" asp-route-id="@Model.Id" method="post" onsubmit="return confirm('Send this email with your CV attached to @Model.RecipientEmail?')"><button class="btn btn-success">Approve &amp; send</button></form>
+    }
+    @if (Model.Status == ApplicationStatus.Failed && isEmail)
+    {
+        <form asp-action="Retry" asp-route-id="@Model.Id" method="post"><button class="btn btn-warning">Retry sending</button></form>
+    }
+    @if (Model.Status == ApplicationStatus.ReadyToApply && !isEmail)
+    {
+        <form asp-action="MarkApplied" asp-route-id="@Model.Id" method="post"><button class="btn btn-success">I applied on the official page</button></form>
+    }
+    @if (Model.Status is ApplicationStatus.Applied or ApplicationStatus.Interview or ApplicationStatus.Offer)
+    {
+        @foreach (var s in new[] { ApplicationStatus.Interview, ApplicationStatus.Offer, ApplicationStatus.Rejected })
+        {
+            <form asp-action="SetStatus" asp-route-id="@Model.Id" method="post"><input type="hidden" name="status" value="@s" /><button class="btn btn-outline-secondary btn-sm">Mark @s</button></form>
+        }
+    }
+    @if (Model.Status is ApplicationStatus.PendingApproval or ApplicationStatus.ReadyToApply or ApplicationStatus.Failed && !sending)
+    {
+        <form asp-action="SetStatus" asp-route-id="@Model.Id" method="post" onsubmit="return confirm('Dismiss this application? It will be marked Rejected and will not be sent.')"><input type="hidden" name="status" value="Rejected" /><button class="btn btn-outline-danger btn-sm">Dismiss</button></form>
+    }
+</div>
+
+<h2 class="h6 mt-4">History</h2>
+<ul class="list-unstyled small text-muted">
+    @foreach (var l in Model.Logs.OrderByDescending(l => l.Id))
+    {
+        <li>@l.CreatedAt.ToString("yyyy-MM-dd HH:mm") UTC · <strong>@l.Action</strong> @l.Details</li>
+    }
+</ul>

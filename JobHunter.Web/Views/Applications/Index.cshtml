@@ -1,0 +1,37 @@
+@using JobHunter.Domain.Enums
+@model List<JobHunter.Domain.Entities.JobApplication>
+@{ ViewData["Title"] = "Applications"; }
+<h1 class="h3 mb-3">Applications</h1>
+<form method="get" class="row g-2 mb-3">
+    <div class="col-md-3">
+        <select name="status" class="form-select" onchange="this.form.submit()">
+            <option value="">All statuses</option>
+            @foreach (var s in Enum.GetValues<ApplicationStatus>())
+            { <option value="@s" selected="@(ViewBag.Status == s)">@s</option> }
+        </select>
+    </div>
+</form>
+@if (Model.Count == 0)
+{
+    <p class="text-muted">No applications yet. Drafts appear here when a job reaches your minimum matching score.</p>
+}
+else
+{
+    <div class="table-responsive"><table class="table align-middle">
+        <thead><tr><th>Job</th><th>Channel</th><th>Status</th><th>Applied</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var a in Model)
+        {
+            var css = a.Status switch { ApplicationStatus.PendingApproval => "warning", ApplicationStatus.Applied => "success", ApplicationStatus.Failed => "danger",
+                ApplicationStatus.Interview or ApplicationStatus.Offer => "primary", _ => "secondary" };
+            <tr>
+                <td><strong>@a.Job.Title</strong><br /><span class="text-muted small">@a.Job.CompanyName</span></td>
+                <td>@a.ApplicationChannel</td>
+                <td><span class="badge text-bg-@css">@a.Status</span></td>
+                <td>@(a.AppliedAt?.ToString("yyyy-MM-dd HH:mm") ?? "-")</td>
+                <td class="text-end"><a asp-action="Details" asp-route-id="@a.Id" class="btn btn-sm btn-outline-primary">@(a.Status == ApplicationStatus.PendingApproval ? "Review" : "Open")</a></td>
+            </tr>
+        }
+        </tbody>
+    </table></div>
+}

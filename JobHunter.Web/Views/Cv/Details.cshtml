@@ -1,0 +1,48 @@
+@using JobHunter.Application.Cvs
+@model JobHunter.Domain.Entities.UserCV
+@{
+    ViewData["Title"] = Model.FileName;
+    var d = ViewBag.Data as CvData;
+}
+<a asp-action="Index" class="small">&larr; My CVs</a>
+<div class="d-flex justify-content-between align-items-center my-2">
+    <h1 class="h3 mb-0">@Model.FileName @if (Model.IsActive) { <span class="badge text-bg-success">Active</span> }</h1>
+    <form asp-action="Reparse" asp-route-id="@Model.Id" method="post"><button class="btn btn-outline-primary btn-sm">Re-analyze</button></form>
+</div>
+
+@if (d is null)
+{
+    <div class="alert alert-secondary mt-3">This CV has not been analyzed yet. Use Re-analyze once the AI provider is configured.</div>
+}
+else
+{
+    <p class="text-muted">Analyzed @Model.Profile!.ParsedAt.ToString("yyyy-MM-dd HH:mm") UTC</p>
+    <div class="row g-3">
+        <div class="col-md-6"><div class="card h-100"><div class="card-body">
+            <h2 class="h6">Contact</h2>
+            <div>@(d.FullName ?? "-")</div><div>@(d.Email ?? "-")</div><div>@(d.Phone ?? "-")</div><div>@(d.Location ?? "-")</div>
+            <div class="mt-2"><strong>@d.TotalExperienceYears</strong> years of experience</div>
+        </div></div></div>
+        <div class="col-md-6"><div class="card h-100"><div class="card-body">
+            <h2 class="h6">Preferred job titles</h2>
+            @foreach (var t in d.PreferredJobTitles) { <span class="badge text-bg-primary me-1">@t</span> }
+            <h2 class="h6 mt-3">Certifications</h2>
+            @if (d.Certifications.Count == 0) { <span class="text-muted">None</span> }
+            @foreach (var c in d.Certifications) { <div>@c</div> }
+        </div></div></div>
+        <div class="col-12"><div class="card"><div class="card-body">
+            <h2 class="h6">Technical skills</h2>
+            @foreach (var s in d.TechnicalSkills) { <span class="badge text-bg-dark me-1 mb-1">@s</span> }
+            <h2 class="h6 mt-3">Other skills</h2>
+            @foreach (var s in d.Skills) { <span class="badge text-bg-secondary me-1 mb-1">@s</span> }
+        </div></div></div>
+        <div class="col-md-6"><div class="card h-100"><div class="card-body">
+            <h2 class="h6">Previous positions</h2>
+            @foreach (var p in d.PreviousPositions) { <div class="mb-1"><strong>@p.Title</strong> @(p.Company is null ? "" : "- " + p.Company) <span class="text-muted small">@p.Period</span></div> }
+        </div></div></div>
+        <div class="col-md-6"><div class="card h-100"><div class="card-body">
+            <h2 class="h6">Education</h2>
+            @foreach (var e in d.Education) { <div>@e</div> }
+        </div></div></div>
+    </div>
+}

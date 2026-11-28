@@ -1,0 +1,52 @@
+@using JobHunter.Application.Matching
+@model JobHunter.Domain.Entities.JobMatchResult
+@{
+    ViewData["Title"] = "Match: " + Model.Job.Title;
+    var d = ViewBag.Details as MatchRunService.StoredDetails;
+    var matching = (List<string>)ViewBag.Matching;
+    var missing = (List<string>)ViewBag.Missing;
+}
+<a asp-action="Index" class="small">&larr; Matching results</a>
+<div class="d-flex justify-content-between align-items-start my-2">
+    <div>
+        <h1 class="h3 mb-1">@Model.Job.Title</h1>
+        <div class="text-muted">@Model.Job.CompanyName · @(Model.Job.Location ?? "-")</div>
+    </div>
+    <div class="display-6">@Model.MatchScore%</div>
+</div>
+<a asp-controller="Jobs" asp-action="Details" asp-route-id="@Model.JobId" class="btn btn-outline-secondary btn-sm mb-3">View job</a>
+
+<div class="row g-3">
+    <div class="col-md-6"><div class="card h-100"><div class="card-body">
+        <h2 class="h6">Score breakdown</h2>
+        @if (d is null) { <span class="text-muted">No breakdown stored.</span> }
+        else
+        {
+            foreach (var (label, value, weight) in new[] {
+                ("Technical skills", d.Scores.Technical, 35), ("Experience", d.Scores.Experience, 20),
+                ("Job requirements", d.Scores.Requirements, 20), ("Job title", d.Scores.Title, 15),
+                ("Location & work mode", d.Scores.LocationWorkMode, 10) })
+            {
+                <div class="small d-flex justify-content-between"><span>@label (@weight%)</span><span>@value%</span></div>
+                <div class="progress mb-2" style="height:6px"><div class="progress-bar" style="width:@value%"></div></div>
+            }
+            <div class="small text-muted">@(d.Scores.UsedAi ? "Deterministic rules + AI assessment" : "Deterministic rules only (AI unavailable)")</div>
+        }
+    </div></div></div>
+    <div class="col-md-6"><div class="card h-100"><div class="card-body">
+        <h2 class="h6">Compatibility</h2>
+        @if (d is not null) { <p class="mb-1"><strong>Experience:</strong> @d.ExperienceCompatibility</p><p><strong>Location:</strong> @d.LocationCompatibility</p> }
+        <h2 class="h6">Explanation</h2>
+        <p class="mb-0">@Model.Explanation</p>
+    </div></div></div>
+    <div class="col-md-6"><div class="card h-100"><div class="card-body">
+        <h2 class="h6">Matching skills</h2>
+        @if (matching.Count == 0) { <span class="text-muted">None found</span> }
+        @foreach (var s in matching) { <span class="badge text-bg-success me-1 mb-1">@s</span> }
+    </div></div></div>
+    <div class="col-md-6"><div class="card h-100"><div class="card-body">
+        <h2 class="h6">Missing skills</h2>
+        @if (missing.Count == 0) { <span class="text-muted">None found</span> }
+        @foreach (var s in missing) { <span class="badge text-bg-warning me-1 mb-1">@s</span> }
+    </div></div></div>
+</div>

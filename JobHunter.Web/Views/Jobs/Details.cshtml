@@ -1,0 +1,28 @@
+@using JobHunter.Application.Jobs
+@model UserJobItem
+@{
+    var job = Model.Job;
+    ViewData["Title"] = job.Title;
+}
+<a asp-action="Index" class="small">&larr; Discovered jobs</a>
+<h1 class="h3 mt-2">@job.Title</h1>
+<p class="mb-1"><strong>@job.CompanyName</strong> · @(job.Location ?? "-")</p>
+<p class="text-muted small">
+    Source: @job.Source · @job.WorkMode · @job.EmploymentType ·
+    Published @(job.PublishedAt?.ToString("yyyy-MM-dd") ?? "-") · Discovered @job.DiscoveredAt.ToString("yyyy-MM-dd HH:mm") UTC
+</p>
+<div class="d-flex flex-wrap gap-2 mb-3">
+    @if (!string.IsNullOrEmpty(job.JobUrl))
+    {
+        <a href="@job.JobUrl" target="_blank" rel="noopener noreferrer" class="btn btn-outline-primary btn-sm">Open official posting</a>
+    }
+    @if (Model.MatchId is { } mid)
+    {
+        <a asp-controller="Matches" asp-action="Details" asp-route-id="@mid" class="btn btn-outline-success btn-sm">Your match: @Model.MatchScore%</a>
+    }
+    @if (Model.ApplicationId is { } aid)
+    {
+        <a asp-controller="Applications" asp-action="Details" asp-route-id="@aid" class="btn btn-outline-secondary btn-sm">Application: @Model.ApplicationStatus</a>
+    }
+</div>
+<div class="card"><div class="card-body" style="white-space: pre-wrap">@job.Description</div></div>

@@ -1,0 +1,62 @@
+@using JobHunter.Application.Jobs
+@using JobHunter.Domain.Enums
+@model PagedResult<UserJobItem>
+@{ ViewData["Title"] = "Discovered Jobs"; }
+<h1 class="h3 mb-3">Discovered Jobs <span class="text-muted fs-6">(@Model.Total)</span></h1>
+
+<form method="get" class="row g-2 mb-3">
+    <div class="col-md-3"><input name="search" value="@ViewBag.Search" class="form-control" placeholder="Title contains" /></div>
+    <div class="col-md-2"><input name="company" value="@ViewBag.Company" class="form-control" placeholder="Company" /></div>
+    <div class="col-md-2"><input name="location" value="@ViewBag.Location" class="form-control" placeholder="Location" /></div>
+    <div class="col-md-2"><input type="number" min="0" max="100" name="minScore" value="@ViewBag.MinScore" class="form-control" placeholder="Min match %" /></div>
+    <div class="col-md-3">
+        <select name="status" class="form-select">
+            <option value="">Any application status</option>
+            @foreach (var s in Enum.GetValues<ApplicationStatus>().Where(x => x != ApplicationStatus.Discovered && x != ApplicationStatus.Matched))
+            { <option value="@s" selected="@(ViewBag.Status == s)">@s</option> }
+        </select>
+    </div>
+    <div class="col-md-3">
+        <select name="type" class="form-select">
+            <option value="">Any employment type</option>
+            @foreach (var t in Enum.GetValues<EmploymentType>().Where(x => x != EmploymentType.Unknown))
+            { <option value="@t" selected="@(ViewBag.Type == t)">@t</option> }
+        </select>
+    </div>
+    <div class="col-md-2">
+        <select name="days" class="form-select">
+            <option value="">Any date</option>
+            @foreach (var d in new[] { 1, 7, 30 }) { <option value="@d" selected="@(ViewBag.Days == d)">Last @d day(s)</option> }
+        </select>
+    </div>
+    <div class="col-md-2"><button class="btn btn-outline-primary w-100">Filter</button></div>
+    <div class="col-md-2"><a asp-action="Index" class="btn btn-link w-100">Reset</a></div>
+</form>
+
+@if (Model.Items.Count == 0)
+{
+    <p class="text-muted">No jobs match these filters. Jobs appear here after the discovery worker runs for your active search profiles.</p>
+}
+else
+{
+    <div class="list-group mb-3">
+    @foreach (var i in Model.Items)
+    {
+        var j = i.Job;
+        <a asp-action="Details" asp-route-id="@j.Id" class="list-group-item list-group-item-action">
+            <div class="d-flex justify-content-between"><strong>@j.Title</strong><small class="text-muted">@j.DiscoveredAt.ToString("yyyy-MM-dd HH:mm") UTC</small></div>
+            <div>@j.CompanyName <span class="text-muted">· @(j.Location ?? "-")</span></div>
+            <span class="badge text-bg-light">@j.Source</span>
+            @if (j.WorkMode != WorkMode.Any) { <span class="badge text-bg-info">@j.WorkMode</span> }
+            @if (j.EmploymentType != EmploymentType.Unknown) { <span class="badge text-bg-secondary">@j.EmploymentType</span> }
+            @if (i.MatchScore is { } sc) { <span class="badge text-bg-@(sc >= 80 ? "success" : sc >= 60 ? "warning" : "secondary")">Match @sc%</span> }
+            @if (i.ApplicationStatus is { } st) { <span class="badge text-bg-primary">@st</span> }
+        </a>
+    }
+    </div>
+    <nav class="d-flex gap-2">
+        @if (Model.Page > 1) { <a class="btn btn-outline-secondary btn-sm" asp-route-page="@(Model.Page - 1)" asp-route-search="@ViewBag.Search" asp-route-company="@ViewBag.Company" asp-route-location="@ViewBag.Location" asp-route-type="@ViewBag.Type" asp-route-days="@ViewBag.Days" asp-route-minScore="@ViewBag.MinScore" asp-route-status="@ViewBag.Status">Previous</a> }
+        <span class="align-self-center small text-muted">Page @Model.Page of @Model.Pages</span>
+        @if (Model.Page < Model.Pages) { <a class="btn btn-outline-secondary btn-sm" asp-route-page="@(Model.Page + 1)" asp-route-search="@ViewBag.Search" asp-route-company="@ViewBag.Company" asp-route-location="@ViewBag.Location" asp-route-type="@ViewBag.Type" asp-route-days="@ViewBag.Days" asp-route-minScore="@ViewBag.MinScore" asp-route-status="@ViewBag.Status">Next</a> }
+    </nav>
+}

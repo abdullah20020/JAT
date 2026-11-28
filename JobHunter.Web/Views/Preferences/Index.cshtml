@@ -1,0 +1,29 @@
+@model List<JobHunter.Domain.Entities.UserJobPreference>
+@{ ViewData["Title"] = "Job Preferences"; }
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">Job Preferences</h1>
+    <a asp-action="Create" class="btn btn-primary">New search profile</a>
+</div>
+@if (Model.Count == 0)
+{
+    <p class="text-muted">No search profiles yet. Create one so JobHunter knows what to look for.</p>
+}
+else
+{
+    <div class="table-responsive"><table class="table align-middle">
+        <thead><tr><th>Titles</th><th>Keywords</th><th>Location</th><th>Mode</th><th>Min score</th><th></th><th></th></tr></thead>
+        <tbody>
+        @foreach (var p in Model)
+        {
+            <tr>
+                <td>@p.JobTitle</td><td>@p.Keywords</td><td>@p.PreferredLocation</td><td>@p.WorkMode</td><td>@p.MinimumMatchScore%</td>
+                <td>@if (p.IsActive) { <span class="badge text-bg-success">Active</span> } else { <span class="badge text-bg-secondary">Paused</span> }</td>
+                <td class="text-end text-nowrap">
+                    <a asp-action="Edit" asp-route-id="@p.Id" class="btn btn-sm btn-outline-secondary">Edit</a>
+                    <form asp-action="Delete" asp-route-id="@p.Id" method="post" class="d-inline" onsubmit="return confirm('Delete this search profile?')"><button class="btn btn-sm btn-outline-danger">Delete</button></form>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table></div>
+}

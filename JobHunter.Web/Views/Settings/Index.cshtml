@@ -1,0 +1,35 @@
+@model JobHunter.Domain.Entities.ApplicationUser
+@{ ViewData["Title"] = "Settings"; }
+<h1 class="h3 mb-3">Settings</h1>
+<form asp-action="Save" method="post" class="col-lg-7">
+    <div class="mb-3">
+        <label class="form-label" for="fullName">Full name (used to sign applications)</label>
+        <input id="fullName" name="fullName" value="@Model.FullName" class="form-control" maxlength="200" />
+    </div>
+    <div class="mb-3"><label class="form-label">Email</label><input value="@Model.Email" class="form-control" disabled /></div>
+
+    <div class="card mb-3"><div class="card-body">
+        <h2 class="h6">Application automation</h2>
+        <p class="small text-muted mb-2">
+            By default every application email waits for your approval. Automatic sending applies only to <strong>email</strong>
+            applications to an address explicitly published in the job posting, for matches at or above your minimum score,
+            up to @ViewBag.DailyCap per day. Career-site and LinkedIn applications are always completed by you on the official page.
+        </p>
+        @if (!(bool)ViewBag.EmailConfigured)
+        {
+            <div class="alert alert-warning py-2 small">The email provider is not configured on this server, so nothing can be sent yet.</div>
+        }
+        <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" id="auto" name="autoApplyEnabled" value="true" checked="@Model.AutoApplyEnabled" />
+            <label class="form-check-label" for="auto">Send email applications automatically</label>
+        </div>
+        @if (!Model.AutoApplyEnabled)
+        {
+            <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="confirm" name="confirmAutoApply" value="true" />
+                <label class="form-check-label small" for="confirm">I understand that emails will be sent from JobHunter on my behalf, with my CV, without asking me first.</label>
+            </div>
+        }
+    </div></div>
+    <button class="btn btn-primary">Save</button>
+</form>

@@ -1,0 +1,43 @@
+@model List<JobHunter.Domain.Entities.UserCV>
+@{ ViewData["Title"] = "My CVs"; }
+<h1 class="h3 mb-3">My CVs</h1>
+
+<form asp-action="Upload" method="post" enctype="multipart/form-data" class="card card-body mb-4">
+    <label class="form-label" for="file">Upload a new CV (PDF or DOCX, max 5 MB). It becomes your active CV; older versions are kept.</label>
+    <div class="input-group">
+        <input type="file" id="file" name="file" class="form-control" accept=".pdf,.docx" required />
+        <button class="btn btn-primary">Upload &amp; analyze</button>
+    </div>
+</form>
+
+@if (Model.Count == 0)
+{
+    <p class="text-muted">No CVs yet.</p>
+}
+else
+{
+    <div class="table-responsive">
+    <table class="table align-middle">
+        <thead><tr><th>File</th><th>Uploaded</th><th>Analysis</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var cv in Model)
+        {
+            <tr>
+                <td><a asp-action="Details" asp-route-id="@cv.Id">@cv.FileName</a> <span class="badge text-bg-light">@cv.FileType.ToUpper()</span></td>
+                <td>@cv.UploadedAt.ToString("yyyy-MM-dd HH:mm") UTC</td>
+                <td>@(cv.Profile is null ? "Not analyzed" : $"{cv.Profile.TotalExperienceYears} yrs experience")</td>
+                <td>@if (cv.IsActive) { <span class="badge text-bg-success">Active</span> }</td>
+                <td class="text-end text-nowrap">
+                    @if (!cv.IsActive)
+                    {
+                        <form asp-action="Activate" asp-route-id="@cv.Id" method="post" class="d-inline"><button class="btn btn-sm btn-outline-primary">Make active</button></form>
+                    }
+                    <a asp-action="Download" asp-route-id="@cv.Id" class="btn btn-sm btn-outline-secondary">Download</a>
+                    <form asp-action="Delete" asp-route-id="@cv.Id" method="post" class="d-inline" onsubmit="return confirm('Delete this CV?')"><button class="btn btn-sm btn-outline-danger">Delete</button></form>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+    </div>
+}
