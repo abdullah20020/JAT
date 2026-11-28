@@ -126,3 +126,30 @@ public class ApplicationLogConfiguration : IEntityTypeConfiguration<ApplicationL
         b.HasIndex(x => x.JobApplicationId);
     }
 }
+
+public class UserMailboxConfiguration : IEntityTypeConfiguration<UserMailbox>
+{
+    public void Configure(EntityTypeBuilder<UserMailbox> b)
+    {
+        b.Property(x => x.Provider).HasMaxLength(30).IsRequired();
+        b.Property(x => x.Host).HasMaxLength(200).IsRequired();
+        b.Property(x => x.Username).HasMaxLength(256).IsRequired();
+        b.Property(x => x.EncryptedPassword).IsRequired();
+        b.Property(x => x.Folder).HasMaxLength(100).IsRequired();
+        b.Property(x => x.LastError).HasMaxLength(500);
+        b.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        b.HasIndex(x => x.UserId).IsUnique();   // one mailbox per user
+        b.HasIndex(x => x.IsEnabled);
+    }
+}
+
+public class UserJobLeadConfiguration : IEntityTypeConfiguration<UserJobLead>
+{
+    public void Configure(EntityTypeBuilder<UserJobLead> b)
+    {
+        b.Property(x => x.Origin).HasMaxLength(30).IsRequired();
+        b.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne(x => x.Job).WithMany().HasForeignKey(x => x.JobId).OnDelete(DeleteBehavior.Cascade);
+        b.HasIndex(x => new { x.UserId, x.JobId }).IsUnique();
+    }
+}

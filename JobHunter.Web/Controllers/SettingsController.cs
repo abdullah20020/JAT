@@ -1,4 +1,5 @@
 using JobHunter.Application.Applications;
+using JobHunter.Application.Mailboxes;
 using JobHunter.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -7,7 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace JobHunter.Web.Controllers;
 
 [Authorize]
-public class SettingsController(UserManager<ApplicationUser> users, IEmailSender email) : Controller
+public class SettingsController(UserManager<ApplicationUser> users, IEmailSender email, MailboxService mailboxes) : Controller
 {
     public async Task<IActionResult> Index()
     {
@@ -15,6 +16,7 @@ public class SettingsController(UserManager<ApplicationUser> users, IEmailSender
         if (user is null) return Challenge();
         ViewBag.EmailConfigured = email.IsConfigured;
         ViewBag.DailyCap = JobApplicationService.MaxAutoSendsPerDay;
+        ViewBag.Mailbox = await mailboxes.GetAsync(user.Id);
         return View(user);
     }
 
@@ -35,6 +37,27 @@ public class SettingsController(UserManager<ApplicationUser> users, IEmailSender
         user.AutoApplyEnabled = autoApplyEnabled;
         var result = await users.UpdateAsync(user);
         TempData[result.Succeeded ? "Success" : "Error"] = result.Succeeded ? "Settings saved." : "Could not save settings.";
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> SaveMailbox(string? provider, string? username, string? appPassword, bool enabled)
+    {
+        var user = await users.GetUserAsync(User);
+        if (user is null) return Challenge();
+        var (ok, error) = await mailboxes.SaveAsync(user.Id, provider, username, appPassword, enabled);
+        TempData[ok ? "Success" : "Error"] = ok
+            ? "LinkedIn alerts mailbox saved. It is checked in the background within about 20 minutes."
+            : error;
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> RemoveMailbox()
+    {
+        var user = await users.GetUserAsync(User);
+        if (user is null) return Challenge();
+        TempData["Success"] = await mailboxes.RemoveAsync(user.Id) ? "Mailbox disconnected and the saved password deleted." : "No mailbox was connected.";
         return RedirectToAction(nameof(Index));
     }
 }

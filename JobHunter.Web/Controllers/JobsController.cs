@@ -29,7 +29,7 @@ public class JobsController(JobQueryService jobs, ManualJobService manual) : Con
     public async Task<IActionResult> Add(JobHunter.Web.Models.AddJobViewModel model, CancellationToken ct)
     {
         if (!ModelState.IsValid) return View(model);
-        var r = await manual.AddAsync(new ManualJobInput(model.Title, model.Company, model.Location, model.Url, model.Description), ct);
+        var r = await manual.AddAsync(UserId, new ManualJobInput(model.Title, model.Company, model.Location, model.Url, model.Description), ct);
         if (!r.Ok)
         {
             ModelState.AddModelError("", r.Error ?? "Could not add the job.");

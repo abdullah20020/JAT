@@ -32,6 +32,7 @@ public static class BackgroundJobsSetup
 
         services.AddScoped<DiscoveryJob>();
         services.AddScoped<MatchingJob>();
+        services.AddScoped<AlertSyncJob>();
         services.AddScoped<ApplicationPrepJob>();
         services.AddScoped<SendApplicationJob>();
         services.AddSingleton<IApplicationSendQueue, HangfireSendQueue>();

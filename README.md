@@ -38,8 +38,8 @@ Non-secret defaults live in `JobHunter.Web/appsettings.json`. **Never commit sec
 | `Smtp:*` | `Host`, `Port`, `Security` (`StartTls`/`SslOnConnect`/`None`), `User`, `Password`, `FromAddress`, `FromName`. Required to send applications. |
 | `JobSources:Greenhouse:Boards` | Greenhouse board tokens to watch (the part after `boards.greenhouse.io/`). |
 | `JobSources:Adzuna:*` | `AppId`, `AppKey` (free key at developer.adzuna.com) and `Countries` (e.g. `["gb","us","de"]`). See "Job sources". |
-| `JobSources:LinkedInAlerts:*` | `Enabled`, `Host`, `Port`, `User`, `Password` (app password), `Folder`, `LookbackDays`. See "Job sources". |
 | `BackgroundJobs:Enabled` / `DiscoveryCron` / `WorkerCount` | Hangfire worker. Default: every 5 minutes, UTC. `Enabled=false` runs the web UI only. |
+| `Storage:KeysRoot` | Where Data Protection keys live (they encrypt users' mailbox passwords). Back this folder up and keep it outside source control and `wwwroot`. On Windows the keys are also DPAPI-protected; on other hosts protect the folder with disk permissions or configure a certificate. Default `App_Data/keys`. |
 | `Storage:CvRoot` | Folder for uploaded CVs. Keep it outside `wwwroot`. Default `App_Data/cvs`. |
 
 ```powershell
@@ -71,19 +71,16 @@ dotnet user-secrets set "Smtp:FromAddress" "<from address>"
 |---|---|---|
 | Greenhouse | Public job-board API of the companies you list. | Add board tokens to `JobSources:Greenhouse:Boards`. |
 | Adzuna | Adzuna's official search API, cached for 1 hour. Adzuna covers only: AT, AU, BE, BR, CA, CH, DE, ES, FR, GB, IN, IT, MX, NL, NZ, PL, SG, US, ZA. It does **not** cover Egypt or the Gulf. | Free key, then `user-secrets` for `AppId`/`AppKey`, and set `Countries`. |
-| LinkedIn job alerts | You create Job Alerts on LinkedIn; JobHunter reads the alert emails from your mailbox over IMAP, **read-only**, and only from `linkedin.com` senders. Gives title, company, location and the official link (no full description). | App password for your mailbox, then `Enabled=true`. |
+| LinkedIn job alerts (per user) | Each user creates Job Alerts on LinkedIn and connects their own mailbox in **Settings** (Gmail, Yahoo, iCloud or Zoho, with an app password). A background job reads it every 15+ minutes over IMAP, **read-only**, opening only mail sent by `linkedin.com`. Gives title, company, location and the official link (no full description). Jobs found this way are scored for that user even if the title does not fit a search profile. | Nothing in config. Users connect their mailbox in **Settings**. Outlook / Microsoft 365 need OAuth and are not supported. |
 | Add a job (page) | Paste the details of a job you found yourself. Nothing is fetched from the link. | None. **Discovered Jobs -> Add a job**. |
 
 LinkedIn itself is never scraped and no LinkedIn credentials are stored. LinkedIn applications are always completed by you on linkedin.com.
-Jobs are shared by everyone using the same installation, and the IMAP mailbox is configured once for the whole installation.
+Jobs are shared by everyone using the same installation, but each user's alert mailbox and the jobs found through it ("leads") belong to that user, and are scored only for them.
 
 ```powershell
 cd src/JobHunter.Web
 dotnet user-secrets set "JobSources:Adzuna:AppId" "<id>"
 dotnet user-secrets set "JobSources:Adzuna:AppKey" "<key>"
-dotnet user-secrets set "JobSources:LinkedInAlerts:User" "<mailbox>"
-dotnet user-secrets set "JobSources:LinkedInAlerts:Password" "<app password>"
-dotnet user-secrets set "JobSources:LinkedInAlerts:Enabled" "true"
 ```
 
 ## Adding things
@@ -97,6 +94,7 @@ dotnet user-secrets set "JobSources:LinkedInAlerts:Enabled" "true"
 - Every query for CVs, matches and applications is filtered by the signed-in user's id.
 - CV files are stored outside the web root under random names; uploads are checked for extension, MIME type, file header and size (5 MB).
 - The Hangfire dashboard (`/hangfire`) is for signed-in users in Development and for the `Admin` role elsewhere (no admin role is created automatically).
+- Mailbox app passwords are encrypted with Data Protection, are never shown again or logged, and are deleted when the user disconnects. Mail hosts come from a fixed provider list, so users cannot make the server connect to arbitrary addresses.
 - Logs never contain CV text, email bodies, recipients or credentials.
 - LinkedIn: no scraping and no stored credentials. A LinkedIn source needs an authorized integration and is not implemented.
 

@@ -127,8 +127,8 @@ public class ManualJobTests
     {
         var (db, svc) = Make();
         var input = new ManualJobInput("Backend Dev", "Acme", "Cairo", "https://www.linkedin.com/jobs/view/3912345678/?trackingId=zz", "Great role");
-        var first = await svc.AddAsync(input);
-        var second = await svc.AddAsync(input);
+        var first = await svc.AddAsync("u1", input);
+        var second = await svc.AddAsync("u1", input);
 
         Assert.True(first.Ok);
         Assert.False(first.AlreadyExisted);
@@ -144,8 +144,8 @@ public class ManualJobTests
     public async Task Job_without_link_uses_content_hash_for_dedup()
     {
         var (db, svc) = Make();
-        var a = await svc.AddAsync(new ManualJobInput("QA Engineer", "Acme", "Cairo", null, null));
-        var b = await svc.AddAsync(new ManualJobInput("qa engineer", "ACME", "Cairo", null, null));
+        var a = await svc.AddAsync("u1", new ManualJobInput("QA Engineer", "Acme", "Cairo", null, null));
+        var b = await svc.AddAsync("u1", new ManualJobInput("qa engineer", "ACME", "Cairo", null, null));
         Assert.Equal(a.JobId, b.JobId);
         Assert.True(b.AlreadyExisted);
         Assert.Equal("Manual", (await db.Jobs.SingleAsync()).Source);
@@ -158,6 +158,6 @@ public class ManualJobTests
     public async Task Rejects_bad_input(string title, string url)
     {
         var (_, svc) = Make();
-        Assert.False((await svc.AddAsync(new ManualJobInput(title, null, null, url, null))).Ok);
+        Assert.False((await svc.AddAsync("u1", new ManualJobInput(title, null, null, url, null))).Ok);
     }
 }

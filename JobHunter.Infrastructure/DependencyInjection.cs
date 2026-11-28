@@ -6,7 +6,10 @@ using JobHunter.Application.Jobs;
 using JobHunter.Infrastructure.BackgroundJobs;
 using JobHunter.Application.Applications;
 using JobHunter.Infrastructure.Cvs;
+using JobHunter.Application.Mailboxes;
 using JobHunter.Infrastructure.Email;
+using JobHunter.Infrastructure.Mailboxes;
+using Microsoft.AspNetCore.DataProtection;
 using JobHunter.Infrastructure.Jobs;
 using JobHunter.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
@@ -67,8 +70,15 @@ public static class DependencyInjection
             http.Timeout = TimeSpan.FromSeconds(30);
             http.DefaultRequestHeaders.UserAgent.ParseAdd("JobHunter/1.0");
         });
-        services.Configure<LinkedInAlertsOptions>(config.GetSection("JobSources:LinkedInAlerts"));
-        services.AddSingleton<IJobSource, LinkedInAlertsJobSource>();
+
+        // Per-user mailboxes: credentials are encrypted with Data Protection; keys live outside the database.
+        var keysPath = config["Storage:KeysRoot"] ?? "App_Data/keys";
+        keysPath = Path.GetFullPath(Path.IsPathRooted(keysPath) ? keysPath : Path.Combine(contentRoot, keysPath));
+        var dp = services.AddDataProtection().SetApplicationName("JobHunter")
+            .PersistKeysToFileSystem(new DirectoryInfo(keysPath));
+        if (OperatingSystem.IsWindows()) dp.ProtectKeysWithDpapi();
+        services.AddSingleton<ISecretProtector, DataProtectionSecretProtector>();
+        services.AddSingleton<IAlertMailboxReader, ImapAlertMailboxReader>();
 
         services.Configure<SmtpOptions>(config.GetSection("Smtp"));
         services.AddSingleton<IEmailSender, SmtpEmailSender>();

@@ -42,9 +42,14 @@ public class MatchRunService(IAppDbContext db, IJobMatchingService matcher, ILog
 
             var profileId = cv.Profile!.Id;
             var done = db.JobMatchResults.Where(r => r.UserId == cv.UserId && r.CVProfileId == profileId).Select(r => r.JobId);
+            // Jobs that came to this user (their alert emails, jobs they added) are always scored for them.
+            var leadIds = await db.UserJobLeads.AsNoTracking().Where(l => l.UserId == cv.UserId)
+                .Select(l => l.JobId).ToListAsync(ct);
+            var leadSet = leadIds.ToHashSet();
             var jobs = await db.Jobs.AsNoTracking()
-                .Where(j => j.DiscoveredAt >= cutoff && !done.Contains(j.Id))
+                .Where(j => (j.DiscoveredAt >= cutoff || leadIds.Contains(j.Id)) && !done.Contains(j.Id))
                 .OrderByDescending(j => j.DiscoveredAt).Take(300).ToListAsync(ct);
+            jobs = jobs.OrderByDescending(j => leadSet.Contains(j.Id)).ToList();
 
             var criteria = prefs.ToDictionary(p => p.Id, p => new JobSearchCriteria(
                 JobFilter.SplitList(p.JobTitle), JobFilter.SplitList(p.Keywords), JobFilter.SplitList(p.ExcludedKeywords),
@@ -58,6 +63,7 @@ public class MatchRunService(IAppDbContext db, IJobMatchingService matcher, ILog
 
                 // Relevance gate: the job must fit at least one profile's title/keyword/location filter.
                 var relevant = prefs.Where(p => JobFilter.Matches(dto, criteria[p.Id])).ToList();
+                if (relevant.Count == 0 && leadSet.Contains(job.Id)) relevant = prefs;   // lead: skip the title gate
                 if (relevant.Count == 0) continue;
 
                 // Use the profile that scores best deterministically.

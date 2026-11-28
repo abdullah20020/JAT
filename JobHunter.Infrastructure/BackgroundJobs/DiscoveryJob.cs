@@ -26,7 +26,7 @@ public class DiscoveryJob(JobDiscoveryService discovery, IBackgroundJobClient jo
             throw new InvalidOperationException("All job sources failed."); // lets Hangfire retry
         }
 
-        // Score what was found (also picks up anything an earlier run missed; matching is idempotent).
-        jobs.Enqueue<MatchingJob>(m => m.RunAsync(CancellationToken.None));
+        // Next: user LinkedIn-alert mailboxes, then matching (both idempotent).
+        jobs.Enqueue<AlertSyncJob>(j => j.RunAsync(CancellationToken.None));   // reads user mailboxes, then runs matching
     }
 }

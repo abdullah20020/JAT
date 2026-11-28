@@ -2,6 +2,7 @@ using JobHunter.Application.Applications;
 using JobHunter.Application.Cvs;
 using JobHunter.Application.Dashboard;
 using JobHunter.Application.Jobs;
+using JobHunter.Application.Mailboxes;
 using JobHunter.Application.Matching;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -18,6 +19,8 @@ public static class DependencyInjection
         services.AddScoped<JobDiscoveryService>();
         services.AddScoped<JobQueryService>();
         services.AddScoped<ManualJobService>();
+        services.AddScoped<MailboxService>();
+        services.AddScoped<AlertSyncService>();
         services.AddScoped<IJobMatchingService, JobMatchingService>();
         services.AddScoped<MatchRunService>();
         services.AddScoped<MatchQueryService>();

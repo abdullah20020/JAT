@@ -40,6 +40,27 @@ public class JobIngestionService(IAppDbContext db, ILogger<JobIngestionService> 
         }
     }
 
+    /// <summary>Looks up the stored job ids for jobs that were just ingested (new or already known).</summary>
+    public async Task<List<int>> FindIdsAsync(IEnumerable<JobDto> incoming, CancellationToken ct = default)
+    {
+        var items = incoming.Where(j => !string.IsNullOrWhiteSpace(j.Title) && !string.IsNullOrWhiteSpace(j.Source))
+            .Select(j => JobNormalizer.Normalize(j)).Select(d => (Dto: d, Hash: JobNormalizer.ContentHash(d))).ToList();
+        var ids = new List<int>();
+
+        foreach (var g in items.Where(i => i.Dto.ExternalId != null).GroupBy(i => i.Dto.Source))
+        {
+            var ext = g.Select(i => i.Dto.ExternalId!).Distinct().ToList();
+            ids.AddRange(await db.Jobs.AsNoTracking()
+                .Where(j => j.Source == g.Key && j.ExternalId != null && ext.Contains(j.ExternalId))
+                .Select(j => j.Id).ToListAsync(ct));
+        }
+        var hashes = items.Where(i => i.Dto.ExternalId == null).Select(i => i.Hash).Distinct().ToList();
+        if (hashes.Count > 0)
+            ids.AddRange(await db.Jobs.AsNoTracking().Where(j => j.ExternalId == null && hashes.Contains(j.ContentHash))
+                .Select(j => j.Id).ToListAsync(ct));
+        return ids.Distinct().ToList();
+    }
+
     private async Task<int> IngestOneByOneAsync(List<(JobDto Dto, string Hash)> fresh, CancellationToken ct)
     {
         var stored = 0;

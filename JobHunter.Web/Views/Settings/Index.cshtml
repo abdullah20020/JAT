@@ -1,3 +1,4 @@
+@using JobHunter.Application.Mailboxes
 @model JobHunter.Domain.Entities.ApplicationUser
 @{ ViewData["Title"] = "Settings"; }
 <h1 class="h3 mb-3">Settings</h1>
@@ -33,3 +34,60 @@
     </div></div>
     <button class="btn btn-primary">Save</button>
 </form>
+
+@{ var box = ViewBag.Mailbox as JobHunter.Domain.Entities.UserMailbox; }
+<hr class="my-4" />
+<div class="col-lg-7">
+    <h2 class="h5">LinkedIn job alerts</h2>
+    <p class="small text-muted">
+        JobHunter cannot read LinkedIn directly. Instead, create <strong>Job Alerts</strong> on LinkedIn (Jobs &rarr; search &rarr; Set alert, by email),
+        and connect the mailbox that receives them. JobHunter reads <strong>only emails sent by linkedin.com</strong>, <strong>read-only</strong>
+        (nothing is marked read, moved or deleted), and finds the job title, company, location and link in them. Jobs from your alerts are scored for you.
+        Your app password is stored encrypted and you can disconnect at any time. Use an <strong>app password</strong>, never your normal password.
+    </p>
+
+    @if (box is not null)
+    {
+        <div class="alert @(box.IsEnabled ? (box.LastError is null ? "alert-success" : "alert-warning") : "alert-secondary") small py-2">
+            <div><strong>@box.Username</strong> - @(box.IsEnabled ? "syncing" : "switched off")</div>
+            <div>Last checked: @(box.LastCheckedAt is { } lc ? lc.ToString("yyyy-MM-dd HH:mm") + " UTC" : "not yet")
+                @if (box.LastSuccessAt is not null) { <text> &middot; last success: @box.LastSuccessAt?.ToString("yyyy-MM-dd HH:mm") UTC, @box.LastJobCount job(s) in alert emails</text> }</div>
+            @if (box.LastError is not null) { <div class="mt-1">@box.LastError</div> }
+        </div>
+    }
+
+    <form asp-action="SaveMailbox" method="post">
+        <div class="row g-2 mb-2">
+            <div class="col-md-4">
+                <label class="form-label" for="provider">Provider</label>
+                <select id="provider" name="provider" class="form-select">
+                    @foreach (var p in MailProviders.All) { <option value="@p.Key" selected="@(box?.Provider == p.Key)">@p.Name</option> }
+                </select>
+            </div>
+            <div class="col-md-8">
+                <label class="form-label" for="username">Mailbox email</label>
+                <input id="username" name="username" type="email" class="form-control" value="@box?.Username" autocomplete="off" />
+            </div>
+        </div>
+        <div class="mb-2">
+            <label class="form-label" for="appPassword">App password @(box is not null ? "(leave empty to keep the saved one)" : "")</label>
+            <input id="appPassword" name="appPassword" type="password" class="form-control" autocomplete="new-password" />
+        </div>
+        <ul class="small text-muted ps-3">
+            @foreach (var p in MailProviders.All) { <li><strong>@p.Name:</strong> @p.Help</li> }
+            <li>Outlook / Microsoft 365 mailboxes are not supported (they require OAuth). Forward your LinkedIn alerts to a Gmail address instead.</li>
+        </ul>
+        <div class="form-check mb-3">
+            <input type="hidden" name="enabled" value="false" />
+            <input class="form-check-input" type="checkbox" id="enabled" name="enabled" value="true" checked="@(box?.IsEnabled ?? true)" />
+            <label class="form-check-label" for="enabled">Enable syncing</label>
+        </div>
+        <button class="btn btn-primary">Save mailbox</button>
+    </form>
+    @if (box is not null)
+    {
+        <form asp-action="RemoveMailbox" method="post" class="mt-2" onsubmit="return confirm('Disconnect the mailbox and delete the saved password?')">
+            <button class="btn btn-outline-danger btn-sm">Disconnect and delete password</button>
+        </form>
+    }
+</div>

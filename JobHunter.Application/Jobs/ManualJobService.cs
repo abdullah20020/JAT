@@ -20,7 +20,7 @@ public partial class ManualJobService(IAppDbContext db, JobIngestionService inge
     public static string? LinkedInId(string? url) =>
         url is null ? null : LinkedInJobId().Match(url) is { Success: true } m ? m.Groups[1].Value : null;
 
-    public async Task<ManualJobResult> AddAsync(ManualJobInput input, CancellationToken ct = default)
+    public async Task<ManualJobResult> AddAsync(string userId, ManualJobInput input, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(input.Title) || input.Title.Length > 300) return new(false, "A title is required (max 300 characters).", null, false);
         if (input.Description is { Length: > JobNormalizer.MaxDescription }) return new(false, "The description is too long.", null, false);
@@ -51,6 +51,14 @@ public partial class ManualJobService(IAppDbContext db, JobIngestionService inge
                 ? j.Source == normalized.Source && j.ExternalId == normalized.ExternalId
                 : j.ExternalId == null && j.ContentHash == hash)
             .Select(j => (int?)j.Id).FirstOrDefaultAsync(ct);
+
+        // Link it to this user so it is scored for them even if its title does not fit a search profile.
+        if (id is { } jobId && !await db.UserJobLeads.AnyAsync(l => l.UserId == userId && l.JobId == jobId, ct))
+        {
+            db.UserJobLeads.Add(new Domain.Entities.UserJobLead { UserId = userId, JobId = jobId, Origin = "Manual" });
+            try { await db.SaveChangesAsync(ct); }
+            catch (DbUpdateException) { /* already linked by a concurrent request */ }
+        }
 
         return new(true, null, id, !created);
     }
