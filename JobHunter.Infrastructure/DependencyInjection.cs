@@ -59,6 +59,17 @@ public static class DependencyInjection
             http.DefaultRequestHeaders.UserAgent.ParseAdd("JobHunter/1.0");
         });
 
+        services.Configure<AdzunaOptions>(config.GetSection("JobSources:Adzuna"));
+        services.AddHttpClient<IJobSource, AdzunaJobSource>((sp, http) =>
+        {
+            var o = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<AdzunaOptions>>().Value;
+            http.BaseAddress = new Uri(o.BaseUrl);
+            http.Timeout = TimeSpan.FromSeconds(30);
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("JobHunter/1.0");
+        });
+        services.Configure<LinkedInAlertsOptions>(config.GetSection("JobSources:LinkedInAlerts"));
+        services.AddSingleton<IJobSource, LinkedInAlertsJobSource>();
+
         services.Configure<SmtpOptions>(config.GetSection("Smtp"));
         services.AddSingleton<IEmailSender, SmtpEmailSender>();
         services.AddBackgroundProcessing(config);

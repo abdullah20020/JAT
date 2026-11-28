@@ -2,7 +2,10 @@
 @using JobHunter.Domain.Enums
 @model PagedResult<UserJobItem>
 @{ ViewData["Title"] = "Discovered Jobs"; }
-<h1 class="h3 mb-3">Discovered Jobs <span class="text-muted fs-6">(@Model.Total)</span></h1>
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">Discovered Jobs <span class="text-muted fs-6">(@Model.Total)</span></h1>
+    <a asp-action="Add" class="btn btn-outline-primary btn-sm">Add a job</a>
+</div>
 
 <form method="get" class="row g-2 mb-3">
     <div class="col-md-3"><input name="search" value="@ViewBag.Search" class="form-control" placeholder="Title contains" /></div>

@@ -37,6 +37,8 @@ Non-secret defaults live in `JobHunter.Web/appsettings.json`. **Never commit sec
 | `Llm:ApiKey` / `Llm:Model` | AI provider (Anthropic Messages API). Without a key CV parsing is unavailable, matching uses rules only, and drafts use a template. |
 | `Smtp:*` | `Host`, `Port`, `Security` (`StartTls`/`SslOnConnect`/`None`), `User`, `Password`, `FromAddress`, `FromName`. Required to send applications. |
 | `JobSources:Greenhouse:Boards` | Greenhouse board tokens to watch (the part after `boards.greenhouse.io/`). |
+| `JobSources:Adzuna:*` | `AppId`, `AppKey` (free key at developer.adzuna.com) and `Countries` (e.g. `["gb","us","de"]`). See "Job sources". |
+| `JobSources:LinkedInAlerts:*` | `Enabled`, `Host`, `Port`, `User`, `Password` (app password), `Folder`, `LookbackDays`. See "Job sources". |
 | `BackgroundJobs:Enabled` / `DiscoveryCron` / `WorkerCount` | Hangfire worker. Default: every 5 minutes, UTC. `Enabled=false` runs the web UI only. |
 | `Storage:CvRoot` | Folder for uploaded CVs. Keep it outside `wwwroot`. Default `App_Data/cvs`. |
 
@@ -63,6 +65,27 @@ dotnet user-secrets set "Smtp:FromAddress" "<from address>"
    - Career site / LinkedIn: JobHunter never submits. It prepares a cover letter and sends you to the official page.
    - Sending runs in `SendApplicationJob` with an atomic claim and no automatic retries, so an email is never sent twice.
 
+## Job sources
+
+| Source | How it works | Setup |
+|---|---|---|
+| Greenhouse | Public job-board API of the companies you list. | Add board tokens to `JobSources:Greenhouse:Boards`. |
+| Adzuna | Adzuna's official search API, cached for 1 hour. Adzuna covers only: AT, AU, BE, BR, CA, CH, DE, ES, FR, GB, IN, IT, MX, NL, NZ, PL, SG, US, ZA. It does **not** cover Egypt or the Gulf. | Free key, then `user-secrets` for `AppId`/`AppKey`, and set `Countries`. |
+| LinkedIn job alerts | You create Job Alerts on LinkedIn; JobHunter reads the alert emails from your mailbox over IMAP, **read-only**, and only from `linkedin.com` senders. Gives title, company, location and the official link (no full description). | App password for your mailbox, then `Enabled=true`. |
+| Add a job (page) | Paste the details of a job you found yourself. Nothing is fetched from the link. | None. **Discovered Jobs -> Add a job**. |
+
+LinkedIn itself is never scraped and no LinkedIn credentials are stored. LinkedIn applications are always completed by you on linkedin.com.
+Jobs are shared by everyone using the same installation, and the IMAP mailbox is configured once for the whole installation.
+
+```powershell
+cd src/JobHunter.Web
+dotnet user-secrets set "JobSources:Adzuna:AppId" "<id>"
+dotnet user-secrets set "JobSources:Adzuna:AppKey" "<key>"
+dotnet user-secrets set "JobSources:LinkedInAlerts:User" "<mailbox>"
+dotnet user-secrets set "JobSources:LinkedInAlerts:Password" "<app password>"
+dotnet user-secrets set "JobSources:LinkedInAlerts:Enabled" "true"
+```
+
 ## Adding things
 
 - **A job source**: implement `IJobSource` (Application) and register it in `Infrastructure/DependencyInjection.cs`.
@@ -79,5 +102,5 @@ dotnet user-secrets set "Smtp:FromAddress" "<from address>"
 
 ## Not implemented
 
-LinkedIn job/post discovery, recruitment-post tracking (`RecruitmentPost` table exists), user notifications, and
+LinkedIn recruitment-post tracking (`RecruitmentPost` table exists), user notifications, and
 FluentValidation/AutoMapper (data annotations and manual mapping are used instead).

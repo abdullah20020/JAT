@@ -1,0 +1,18 @@
+@model JobHunter.Web.Models.AddJobViewModel
+@{ ViewData["Title"] = "Add a job"; }
+<a asp-action="Index" class="small">&larr; Discovered jobs</a>
+<h1 class="h3 my-3">Add a job</h1>
+<p class="text-muted">Found a job on LinkedIn or elsewhere? Paste its details here and JobHunter will score it against your CV like any other job.
+JobHunter does not fetch anything from the link: it only stores the text you paste. Added jobs are visible to all users of this installation.</p>
+<form asp-action="Add" method="post" class="col-lg-8">
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+    <div class="mb-3"><label asp-for="Title" class="form-label"></label><input asp-for="Title" class="form-control" /><span asp-validation-for="Title" class="text-danger"></span></div>
+    <div class="row">
+        <div class="col-md-6 mb-3"><label asp-for="Company" class="form-label"></label><input asp-for="Company" class="form-control" /></div>
+        <div class="col-md-6 mb-3"><label asp-for="Location" class="form-label"></label><input asp-for="Location" class="form-control" /></div>
+    </div>
+    <div class="mb-3"><label asp-for="Url" class="form-label"></label><input asp-for="Url" class="form-control" placeholder="https://www.linkedin.com/jobs/view/..." /><span asp-validation-for="Url" class="text-danger"></span></div>
+    <div class="mb-3"><label asp-for="Description" class="form-label"></label><textarea asp-for="Description" class="form-control" rows="10"></textarea><span asp-validation-for="Description" class="text-danger"></span></div>
+    <button class="btn btn-primary">Add job</button>
+</form>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

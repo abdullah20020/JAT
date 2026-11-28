@@ -17,6 +17,7 @@ public static class DependencyInjection
         services.AddScoped<JobIngestionService>();
         services.AddScoped<JobDiscoveryService>();
         services.AddScoped<JobQueryService>();
+        services.AddScoped<ManualJobService>();
         services.AddScoped<IJobMatchingService, JobMatchingService>();
         services.AddScoped<MatchRunService>();
         services.AddScoped<MatchQueryService>();
