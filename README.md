@@ -102,6 +102,13 @@ dotnet user-secrets set "JobSources:Adzuna:AppKey" "<key>"
 dotnet user-secrets set "JobSources:Jooble:ApiKey" "<key>"
 ```
 
+## Places
+
+Wanted places are matched with a small built-in knowledge of country abbreviations and main cities (Egypt, UAE, Saudi Arabia, Qatar,
+Kuwait, Bahrain, Oman, Jordan, UK, USA, Germany): "UAE" fits "United Arab Emirates" and "Dubai"; "Egypt" fits "Cairo, EG". A wanted city
+fits itself and country-wide postings, but not a different city ("Dubai" does not fit "Abu Dhabi"). Other places use plain text matching.
+The list is in `Jobs/LocationAliases.cs`.
+
 ## How a match is scored
 
 Each criterion is scored 0-100 by rules first (skills found in the job text vs the CV, years required vs years of experience,

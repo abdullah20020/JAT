@@ -14,6 +14,7 @@
   </ItemGroup>
 
   <PropertyGroup>
+    <UserSecretsId>bfcc0802-89d4-4185-ab0f-5a8b06f0327f</UserSecretsId>
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

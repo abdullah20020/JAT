@@ -18,7 +18,7 @@ public static class JobFilter
         {
             var loc = (job.Location ?? "").ToLowerInvariant();
             var wanted = c.Location.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            if (loc.Length > 0 && !wanted.Any(w => loc.Contains(w.ToLowerInvariant()))) return false;
+            if (loc.Length > 0 && !LocationAliases.Matches(job.Location, wanted)) return false;
         }
 
         // Title: every significant word of at least one wanted title must appear in the job title.

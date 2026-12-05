@@ -23,6 +23,12 @@ public static class DeterministicScorer
         "openid", "design patterns", "clean architecture", "ddd", "cqrs", "nosql", "etl", "data warehouse", "dbt"
     };
 
+    private static readonly HashSet<string> DotNetFamily = new()
+    {
+        "c#", "f#", "vb.net", "asp.net", "asp.net core", ".net core", ".net framework", "dotnet", "entity framework", "ef core",
+        "blazor", "wpf", "wcf", "xamarin", ".net maui", "maui"
+    };
+
     private static readonly HashSet<string> TitleStopWords = new() { "and", "the", "for", "with", "of", "in", "at", "to" };
 
     /// <summary>Rule-based result. Scores are 0-100 per criterion; the Met flags feed the spec's experienceMatch / locationMatch.</summary>
@@ -46,6 +52,8 @@ public static class DeterministicScorer
 
         // --- Technical skills ---
         var required = Vocabulary.Where(t => ContainsTerm(jobText, t)).ToList();
+        // A job that asks for ".NET" is satisfied by a candidate whose skills are in the .NET family (C#, ASP.NET Core...).
+        if (required.Contains(".net") && cvSkills.Any(s => DotNetFamily.Contains(s.ToLowerInvariant()))) required.Remove(".net");
         var matching = new List<string>();
         foreach (var skill in cvSkills)
         {
@@ -186,7 +194,7 @@ public static class DeterministicScorer
         if (job.WorkMode == WorkMode.Remote) { loc = 1; compat = "Remote role"; }
         else if (wanted.Count == 0) { loc = 0.8; compat = "No location preference set"; }
         else if (string.IsNullOrWhiteSpace(job.Location)) { loc = 0.5; compat = "Job location not stated"; }
-        else if (wanted.Any(w => job.Location.Contains(w, StringComparison.OrdinalIgnoreCase))) { loc = 1; compat = $"Matches preferred location ({job.Location})"; }
+        else if (LocationAliases.Matches(job.Location, wanted)) { loc = 1; compat = $"Matches preferred location ({job.Location})"; }
         else { loc = 0; compat = $"Outside preferred locations ({job.Location})"; }
 
         if (mode < 1) compat += $"; work mode {job.WorkMode} vs wanted {wantedMode}";
