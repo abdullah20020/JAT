@@ -25,12 +25,15 @@ public static class DeterministicScorer
 
     private static readonly HashSet<string> TitleStopWords = new() { "and", "the", "for", "with", "of", "in", "at", "to" };
 
+    /// <summary>Rule-based result. Scores are 0-100 per criterion; the Met flags feed the spec's experienceMatch / locationMatch.</summary>
     public record Result(
-        int Technical, int Experience, int Requirements, int Title, int LocationWorkMode,
+        int Technical, int Experience, int Responsibilities, int Location, int Education,
         List<string> Matching, List<string> Missing, List<string> RequiredTerms,
-        decimal? RequiredYears, string ExperienceCompat, string LocationCompat, bool Excluded)
+        decimal? RequiredYears, string ExperienceCompat, string LocationCompat, string EducationCompat,
+        bool Excluded, bool ExperienceMet, bool LocationMet)
     {
-        public int Overall => Excluded ? 0 : MatchWeights.Overall(Technical, Experience, Requirements, Title, LocationWorkMode);
+        public int OverallWith(MatchWeights w) => Excluded ? 0 : w.Overall(Technical, Experience, Responsibilities, Location, Education);
+        public int Overall => OverallWith(MatchWeights.Default);
     }
 
     public static Result Score(CvData cv, JobDto job, UserJobPreference? pref)
@@ -60,9 +63,10 @@ public static class DeterministicScorer
         var requiredYears = ParseRequiredYears(jobText) ?? (pref?.MinimumExperience > 0 ? pref.MinimumExperience : (decimal?)null);
         double expRatio;
         string expCompat;
-        if (requiredYears is null) { expRatio = 0.7; expCompat = "No explicit experience requirement"; }
-        else if (cv.TotalExperienceYears >= requiredYears) { expRatio = 1; expCompat = $"Meets requirement ({cv.TotalExperienceYears} yrs vs {requiredYears}+ required)"; }
-        else { expRatio = (double)(cv.TotalExperienceYears / requiredYears); expCompat = $"Below requirement ({cv.TotalExperienceYears} yrs vs {requiredYears}+ required)"; }
+        bool expMet;
+        if (requiredYears is null) { expRatio = 0.7; expCompat = "No explicit experience requirement"; expMet = true; }
+        else if (cv.TotalExperienceYears >= requiredYears) { expRatio = 1; expCompat = $"Meets requirement ({cv.TotalExperienceYears} yrs vs {requiredYears}+ required)"; expMet = true; }
+        else { expRatio = (double)(cv.TotalExperienceYears / requiredYears); expCompat = $"Below requirement ({cv.TotalExperienceYears} yrs vs {requiredYears}+ required)"; expMet = false; }
 
         // --- Requirements: skill coverage blended with the user's own keywords ---
         var keywords = JobFilter.SplitList(pref?.Keywords);
@@ -75,16 +79,66 @@ public static class DeterministicScorer
             reqRatio = 0.5 * techRatio + 0.5 * kwRatio;
         }
 
-        // --- Title ---
+        // --- Responsibilities: does the candidate's background fit what this job does?
+        //     Half is how the job title compares with the candidate's past and target titles, half is how much of the
+        //     job's requirements the candidate covers.
         var titleRatio = TitleScore(job.Title, cv, pref);
+        var respRatio = 0.5 * titleRatio + 0.5 * reqRatio;
 
         // --- Location & work mode ---
-        var (locRatio, locCompat) = LocationScore(job, pref);
+        var (locRatio, locCompat, locMet) = LocationScore(job, pref);
+
+        // --- Education ---
+        var (eduRatio, eduCompat) = EducationScore(jobText, cv);
 
         return new Result(
-            Pct(techRatio), Pct(expRatio), Pct(reqRatio), Pct(titleRatio), Pct(locRatio),
+            Pct(techRatio), Pct(expRatio), Pct(respRatio), Pct(locRatio), Pct(eduRatio),
             matching.Distinct(StringComparer.OrdinalIgnoreCase).Take(30).ToList(),
-            missing.Take(20).ToList(), required, requiredYears, expCompat, locCompat, excluded);
+            missing.Take(20).ToList(), required, requiredYears, expCompat, locCompat, eduCompat,
+            excluded, expMet, locMet);
+    }
+
+    // ------------------------------------------------------------------ education
+
+    private enum EduLevel { None = 0, Diploma = 1, Bachelor = 2, Master = 3, Doctorate = 4 }
+
+    private static EduLevel? JobEducationLevel(string lowerText)
+    {
+        if (Regex.IsMatch(lowerText, @"\bph\.?d\b|doctorate|doctoral")) return EduLevel.Doctorate;
+        if (Regex.IsMatch(lowerText, @"master'?s( degree)?\b|\bm\.?sc\b|\bmba\b|master of |postgraduate degree")) return EduLevel.Master;
+        if (Regex.IsMatch(lowerText, @"bachelor|\bb\.?sc\b|\bb\.?eng\b|\bbs in\b|\bba in\b|university degree|college degree|undergraduate degree|degree in ")) return EduLevel.Bachelor;
+        if (Regex.IsMatch(lowerText, @"\bdiploma\b")) return EduLevel.Diploma;
+        return null;
+    }
+
+    private static EduLevel? CvEducationLevel(IEnumerable<string> education)
+    {
+        EduLevel? best = null;
+        foreach (var e in education.Select(x => x.ToLowerInvariant()))
+        {
+            EduLevel? lvl =
+                Regex.IsMatch(e, @"\bph\.?d\b|doctor") ? EduLevel.Doctorate :
+                Regex.IsMatch(e, @"master|\bm\.?sc\b|\bmba\b|\bm\.?eng\b|postgraduate") ? EduLevel.Master :
+                Regex.IsMatch(e, @"bachelor|\bb\.?sc\b|\bb\.?eng\b|\bb\.?a\b|\bb\.?s\b|licen[sc]e|undergraduate|degree") ? EduLevel.Bachelor :
+                Regex.IsMatch(e, @"diploma|associate") ? EduLevel.Diploma : null;
+            if (lvl is { } l && (best is null || l > best)) best = l;
+        }
+        return best;
+    }
+
+    public static (double Ratio, string Compat) EducationScore(string lowerJobText, CvData cv)
+    {
+        var required = JobEducationLevel(lowerJobText);
+        if (required is null) return (0.8, "No education requirement stated");
+
+        var orEquivalent = Regex.IsMatch(lowerJobText, @"or (equivalent|relevant|practical|related) (practical |work |professional )?(experience|qualification)|equivalent (experience|qualification)");
+        var have = CvEducationLevel(cv.Education);
+        if (have is null) return (0.5, $"Job asks for a {required.ToString()!.ToLowerInvariant()} level; no degree found in the CV");
+
+        var gap = (int)required.Value - (int)have.Value;
+        if (gap <= 0) return (1.0, $"Meets the {required.ToString()!.ToLowerInvariant()} level the job asks for");
+        if (gap == 1) return (orEquivalent ? 0.7 : 0.5, $"One level below the {required.ToString()!.ToLowerInvariant()} level asked for{(orEquivalent ? " (equivalent experience accepted)" : "")}");
+        return (orEquivalent ? 0.5 : 0.2, $"Below the {required.ToString()!.ToLowerInvariant()} level asked for{(orEquivalent ? " (equivalent experience accepted)" : "")}");
     }
 
     private static int Pct(double ratio) => (int)Math.Round(Math.Clamp(ratio, 0, 1) * 100);
@@ -120,7 +174,7 @@ public static class DeterministicScorer
         Regex.Split(s.ToLowerInvariant(), @"[^\p{L}\p{N}#+.]+").Where(w => w.Length > 1 && !TitleStopWords.Contains(w))
              .Select(w => w.TrimEnd('.')).ToHashSet();
 
-    private static (double Ratio, string Compat) LocationScore(JobDto job, UserJobPreference? pref)
+    private static (double Ratio, string Compat, bool Met) LocationScore(JobDto job, UserJobPreference? pref)
     {
         var wantedMode = pref?.WorkMode ?? WorkMode.Any;
         double mode = wantedMode == WorkMode.Any || job.WorkMode == WorkMode.Any || job.WorkMode == wantedMode ? 1.0
@@ -136,7 +190,8 @@ public static class DeterministicScorer
         else { loc = 0; compat = $"Outside preferred locations ({job.Location})"; }
 
         if (mode < 1) compat += $"; work mode {job.WorkMode} vs wanted {wantedMode}";
-        return (0.5 * mode + 0.5 * loc, compat);
+        // "Met" means the work mode fits and the place is not known to be outside what the user wants.
+        return (0.5 * mode + 0.5 * loc, compat, mode >= 0.99 && loc >= 0.5);
     }
 
     /// <summary>Whole-term match so "java" does not hit "javascript" and "c#" works.</summary>

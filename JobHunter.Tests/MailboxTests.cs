@@ -162,7 +162,7 @@ public class MailboxTests
     private class FixedMatcher : IJobMatchingService
     {
         public Task<MatchOutcome> MatchAsync(CvData cv, JobDto job, UserJobPreference? p, CancellationToken ct = default) =>
-            Task.FromResult(new MatchOutcome(70, new string[0], new string[0], "e", "l", "x", new MatchDetails(70, 70, 70, 70, 70, false, null)));
+            Task.FromResult(new MatchOutcome(70, new string[0], new string[0], "e", "l", "x", new MatchDetails(70, 70, 70, 70, 70, false, null) { ScoringVersion = 2 }));
     }
 
     [Fact]

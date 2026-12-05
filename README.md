@@ -60,8 +60,7 @@ dotnet user-secrets set "Smtp:FromAddress" "<from address>"
 
 1. **Discovery** (`DiscoveryJob`, every 5 minutes, SQL distributed lock): each `IJobSource` is searched for each active search
    profile. Jobs are normalized and de-duplicated (`Source + ExternalId`, else a content hash).
-2. **Matching** (`MatchingJob`, after discovery): weighted score - skills 35, experience 20, requirements 20, title 15,
-   location/work mode 10. Deterministic rules first; the AI may adjust each criterion by at most 25 points and cannot add
+2. **Matching** (`MatchingJob`, after discovery): weighted score over five criteria: technical skills 40, experience 25, job responsibilities 20, location/work mode 10, education 5 (all configurable, see below). The old "job title" criterion now feeds responsibilities. Deterministic rules first; the AI may adjust each criterion by at most 25 points and cannot add
    skills the CV does not list. Results are stored once per user, job and CV.
 3. **Applications** (`ApplicationPrepJob`): for matches at or above the profile's minimum score, a draft is created.
    - Email: only when an address is explicitly written in the posting. Waits for **your approval** unless you enabled
@@ -102,6 +101,25 @@ dotnet user-secrets set "JobSources:Adzuna:AppId" "<id>"
 dotnet user-secrets set "JobSources:Adzuna:AppKey" "<key>"
 dotnet user-secrets set "JobSources:Jooble:ApiKey" "<key>"
 ```
+
+## How a match is scored
+
+Each criterion is scored 0-100 by rules first (skills found in the job text vs the CV, years required vs years of experience,
+how the job title and requirements fit the candidate's roles, location and work mode, the degree level asked for vs the CV).
+The AI, when configured, may move each criterion by at most `Matching:MaxAiDeviation` points, and it can never add a skill the
+CV does not list. The final percentage is always computed in code from the weights; the AI's own opinion of the total is never used.
+
+Each result stores the per-criterion scores, the weights it was made with, `experienceMatch`, `locationMatch`, an education note and a
+`recommendation` (`Recommended` from `Matching:RecommendAt`, `Consider` from `Matching:ConsiderAt`, otherwise `Not recommended`;
+an excluded keyword always gives `Not recommended`). Results made with an older scoring method are re-scored in place (up to 15 per
+user per run), so their ids, and any application that points at them, stay valid.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `Matching:Weights:*` | 40 / 25 / 20 / 10 / 5 | Technical / Experience / Responsibilities / Location / Education. Any positive numbers: they are scaled to 100. Invalid values fall back to the defaults. |
+| `Matching:MaxAiDeviation` | 25 | Most points the AI may move a criterion (0-50). |
+| `Matching:DeterministicShare` | 0.6 | Share of each criterion that comes from the rules (0.3-1.0). |
+| `Matching:RecommendAt` / `ConsiderAt` | 80 / 60 | Thresholds for the recommendation. |
 
 ## Reliability of outside calls
 

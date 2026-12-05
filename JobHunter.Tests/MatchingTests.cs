@@ -82,7 +82,7 @@ public class DeterministicScorerTests
     public void Remote_job_ignores_location()
     {
         var r = DeterministicScorer.Score(Cv(), Job("Backend Engineer", "C#", "Berlin", WorkMode.Remote), Pref(loc: "Cairo"));
-        Assert.Equal(100, r.LocationWorkMode);
+        Assert.Equal(100, r.Location);
     }
 
     [Fact]
@@ -95,13 +95,13 @@ public class DeterministicScorerTests
 public class AiBlendTests
 {
     private static CvData Cv() => new() { TechnicalSkills = { "C#" }, TotalExperienceYears = 4 };
-    private static DeterministicScorer.Result Det(int t = 50, int e = 50, int r = 50, int ti = 50, int l = 50, bool excluded = false) =>
-        new(t, e, r, ti, l, new() { "C#" }, new() { "kafka" }, new() { "c#", "kafka" }, null, "x", "y", excluded);
+    private static DeterministicScorer.Result Det(int t = 50, int e = 50, int resp = 50, int l = 50, int edu = 50, bool excluded = false) =>
+        new(t, e, resp, l, edu, new() { "C#" }, new() { "kafka" }, new() { "c#", "kafka" }, null, "x", "y", "z", excluded, true, true);
 
     [Fact]
     public void Ai_cannot_move_a_criterion_more_than_the_allowed_deviation()
     {
-        var ai = new AiMatchAssessment { TechnicalScore = 100, ExperienceScore = 100, RequirementsScore = 100, TitleScore = 100, LocationScore = 100 };
+        var ai = new AiMatchAssessment { TechnicalScore = 100, ExperienceScore = 100, ResponsibilitiesScore = 100, LocationScore = 100, EducationScore = 100 };
         var o = JobMatchingService.Combine(Det(), ai, Cv());
         // max per criterion: 0.6*50 + 0.4*(50+25) = 60
         Assert.Equal(60, o.Details.Technical);
@@ -112,7 +112,7 @@ public class AiBlendTests
     [Fact]
     public void Garbage_ai_values_are_sanitized()
     {
-        var ai = new AiMatchAssessment { TechnicalScore = double.NaN, ExperienceScore = -500, RequirementsScore = 9999, TitleScore = 50, LocationScore = 50 };
+        var ai = new AiMatchAssessment { TechnicalScore = double.NaN, ExperienceScore = -500, ResponsibilitiesScore = 9999, LocationScore = 50, EducationScore = double.PositiveInfinity };
         var o = JobMatchingService.Combine(Det(), ai, Cv());
         Assert.InRange(o.Score, 0, 100);
     }
@@ -132,7 +132,7 @@ public class AiBlendTests
     public void Without_ai_score_is_pure_weighted_sum()
     {
         var o = JobMatchingService.Combine(Det(100, 0, 0, 0, 0), null, Cv());
-        Assert.Equal(35, o.Score);
+        Assert.Equal(40, o.Score);                 // technical skills count for 40 by default
         Assert.False(o.Details.UsedAi);
     }
 
@@ -141,8 +141,12 @@ public class AiBlendTests
         Assert.Equal(0, JobMatchingService.Combine(Det(100, 100, 100, 100, 100, excluded: true), new AiMatchAssessment { TechnicalScore = 100 }, Cv()).Score);
 
     [Fact]
-    public void Weights_sum_to_one() =>
-        Assert.Equal(1.0, MatchWeights.Technical + MatchWeights.Experience + MatchWeights.Requirements + MatchWeights.Title + MatchWeights.Location, 5);
+    public void Default_weights_are_the_specified_40_25_20_10_5()
+    {
+        var w = MatchWeights.Default;
+        Assert.Equal(new double[] { 40, 25, 20, 10, 5 }, new[] { w.Technical, w.Experience, w.Responsibilities, w.Location, w.Education });
+        Assert.Equal(100, w.Normalized().Technical + w.Normalized().Experience + w.Normalized().Responsibilities + w.Normalized().Location + w.Normalized().Education, 6);
+    }
 }
 
 public class MatchRunTests
@@ -154,7 +158,7 @@ public class MatchRunTests
         {
             Calls++;
             return Task.FromResult(new MatchOutcome(77, new[] { "C#" }, Array.Empty<string>(), "e", "l", "ex",
-                new MatchDetails(70, 70, 70, 70, 70, false, null)));
+                new MatchDetails(70, 70, 70, 70, 70, false, null) { ScoringVersion = 2 }));
         }
     }
 

@@ -8,17 +8,22 @@ using Microsoft.Extensions.Logging;
 
 namespace JobHunter.Application.Matching;
 
-public record MatchRunSummary(int Users, int Evaluated, int Stored);
+public record MatchRunSummary(int Users, int Evaluated, int Stored, int Rescored = 0);
 
 /// <summary>
 /// For every user with an analyzed active CV and active search profiles, scores recently discovered jobs that
-/// are relevant to a profile and have not been scored yet. Results are stored, never recalculated.
+/// are relevant to a profile and have not been scored yet. Results are stored and not recalculated, except that
+/// results made with an older scoring method are re-scored in place (a few per run) so scores stay comparable.
 /// </summary>
-public class MatchRunService(IAppDbContext db, IJobMatchingService matcher, ILogger<MatchRunService> logger)
+public class MatchRunService(
+    IAppDbContext db, IJobMatchingService matcher, ILogger<MatchRunService> logger, MatchingSettings? settings = null)
 {
     public const int LookbackDays = 14;
     public const int MaxJobsPerUserPerRun = 30;
+    public const int MaxRescoresPerUserPerRun = 15;
+    public const int CurrentScoringVersion = 2;
 
+    private readonly MatchingSettings _s = (settings ?? new MatchingSettings()).Validated();
     private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
 
     public async Task<MatchRunSummary> RunAsync(CancellationToken ct = default)
@@ -26,7 +31,7 @@ public class MatchRunService(IAppDbContext db, IJobMatchingService matcher, ILog
         var cvs = await db.UserCVs.AsNoTracking().Include(c => c.Profile)
             .Where(c => c.IsActive && c.Profile != null && !db.Users.Any(u => u.Id == c.UserId && !u.SearchEnabled)).ToListAsync(ct);
 
-        int users = 0, evaluated = 0, stored = 0;
+        int users = 0, evaluated = 0, stored = 0, rescored = 0;
         var cutoff = DateTime.UtcNow.AddDays(-LookbackDays);
 
         foreach (var cv in cvs)
@@ -66,24 +71,13 @@ public class MatchRunService(IAppDbContext db, IJobMatchingService matcher, ILog
                 if (relevant.Count == 0 && leadSet.Contains(job.Id)) relevant = prefs;   // lead: skip the title gate
                 if (relevant.Count == 0) continue;
 
-                // Use the profile that scores best deterministically.
-                var pref = relevant.OrderByDescending(p => DeterministicScorer.Score(data, dto, p).Overall).First();
-
+                var pref = BestProfile(relevant, data, dto);
                 var outcome = await matcher.MatchAsync(data, dto, pref, ct);
                 evaluated++; count++;
 
-                db.JobMatchResults.Add(new JobMatchResult
-                {
-                    UserId = cv.UserId,
-                    JobId = job.Id,
-                    CVProfileId = profileId,
-                    MatchScore = outcome.Score,
-                    MatchingSkillsJson = JsonSerializer.Serialize(outcome.MatchingSkills),
-                    MissingSkillsJson = JsonSerializer.Serialize(outcome.MissingSkills),
-                    Explanation = outcome.Explanation,
-                    DetailsJson = JsonSerializer.Serialize(new StoredDetails(
-                        outcome.Details, outcome.ExperienceCompatibility, outcome.LocationCompatibility, pref.Id), Web)
-                });
+                var row = new JobMatchResult { UserId = cv.UserId, JobId = job.Id, CVProfileId = profileId };
+                Apply(row, outcome, pref.Id);
+                db.JobMatchResults.Add(row);
             }
 
             try { stored += await db.SaveChangesAsync(ct); }
@@ -94,13 +88,68 @@ public class MatchRunService(IAppDbContext db, IJobMatchingService matcher, ILog
                 foreach (var e in db.JobMatchResults.Local.Where(r => r.Id == 0).ToList())
                     db.JobMatchResults.Entry(e).State = EntityState.Detached;
             }
+
+            rescored += await RescoreOutdatedAsync(cv.UserId, profileId, data, prefs, ct);
         }
 
-        logger.LogInformation("Matching finished: {Users} users, {Evaluated} evaluated, {Stored} stored", users, evaluated, stored);
-        return new MatchRunSummary(users, evaluated, stored);
+        logger.LogInformation("Matching finished: {Users} users, {Evaluated} evaluated, {Stored} stored, {Rescored} rescored",
+            users, evaluated, stored, rescored);
+        return new MatchRunSummary(users, evaluated, stored, rescored);
     }
 
-    public record StoredDetails(MatchDetails Scores, string ExperienceCompatibility, string LocationCompatibility, int PreferenceId);
+    /// <summary>
+    /// Brings results made with an older scoring method up to date. The row is updated in place, so anything that points at
+    /// it (an application) keeps working.
+    /// </summary>
+    private async Task<int> RescoreOutdatedAsync(
+        string userId, int profileId, CvData data, List<UserJobPreference> prefs, CancellationToken ct)
+    {
+        var marker = $"\"scoringVersion\":{CurrentScoringVersion}";
+        var outdated = await db.JobMatchResults.Include(r => r.Job)
+            .Where(r => r.UserId == userId && r.CVProfileId == profileId && (r.DetailsJson == null || !r.DetailsJson.Contains(marker)))
+            .OrderByDescending(r => r.CreatedAt).Take(MaxRescoresPerUserPerRun).ToListAsync(ct);
+        if (outdated.Count == 0) return 0;
+
+        foreach (var row in outdated)
+        {
+            ct.ThrowIfCancellationRequested();
+            var dto = ToDto(row.Job);
+            var prefId = ReadDetails(row.DetailsJson)?.PreferenceId;
+            var pref = prefs.FirstOrDefault(p => p.Id == prefId) ?? BestProfile(prefs, data, dto);
+            Apply(row, await matcher.MatchAsync(data, dto, pref, ct), pref.Id);
+        }
+        await db.SaveChangesAsync(ct);
+        return outdated.Count;
+    }
+
+    private UserJobPreference BestProfile(List<UserJobPreference> candidates, CvData data, JobDto dto) =>
+        candidates.OrderByDescending(p => DeterministicScorer.Score(data, dto, p).OverallWith(_s.Weights)).First();
+
+    private void Apply(JobMatchResult row, MatchOutcome outcome, int preferenceId)
+    {
+        row.MatchScore = outcome.Score;
+        row.MatchingSkillsJson = JsonSerializer.Serialize(outcome.MatchingSkills);
+        row.MissingSkillsJson = JsonSerializer.Serialize(outcome.MissingSkills);
+        row.Explanation = outcome.Explanation;
+        row.DetailsJson = JsonSerializer.Serialize(new StoredDetails(
+            outcome.Details, outcome.ExperienceCompatibility, outcome.LocationCompatibility, preferenceId)
+        {
+            EducationCompatibility = outcome.EducationCompatibility,
+            ExperienceMatch = outcome.ExperienceMatch,
+            LocationMatch = outcome.LocationMatch,
+            Recommendation = outcome.Recommendation,
+            Weights = _s.Weights          // the weights this score was made with
+        }, Web);
+    }
+
+    public record StoredDetails(MatchDetails Scores, string ExperienceCompatibility, string LocationCompatibility, int PreferenceId)
+    {
+        public string? EducationCompatibility { get; init; }
+        public bool? ExperienceMatch { get; init; }
+        public bool? LocationMatch { get; init; }
+        public string? Recommendation { get; init; }
+        public MatchWeights? Weights { get; init; }
+    }
 
     public static StoredDetails? ReadDetails(string? json)
     {

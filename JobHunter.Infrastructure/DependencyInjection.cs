@@ -3,6 +3,7 @@ using JobHunter.Application.Cvs;
 using JobHunter.Domain.Entities;
 using JobHunter.Infrastructure.Ai;
 using JobHunter.Application.Jobs;
+using JobHunter.Application.Matching;
 using JobHunter.Infrastructure.BackgroundJobs;
 using JobHunter.Application.Applications;
 using JobHunter.Infrastructure.Cvs;
@@ -47,6 +48,9 @@ public static class DependencyInjection
         services.AddSingleton<ICvFileStorage, LocalCvFileStorage>();
         services.AddSingleton<ICvTextExtractor, CvTextExtractor>();
         services.AddMemoryCache();
+
+        // Scoring settings ("Matching" section): weights, AI bound, recommendation thresholds. Bad values are corrected.
+        services.AddSingleton((config.GetSection("Matching").Get<MatchingSettings>() ?? new MatchingSettings()).Validated());
 
         // ---- AI provider: "Anthropic" (default) or "Gemini", chosen with Llm:Provider ----
         services.Configure<LlmOptions>(config.GetSection("Llm"));

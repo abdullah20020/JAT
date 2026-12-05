@@ -5,6 +5,30 @@
     var d = ViewBag.Details as MatchRunService.StoredDetails;
     var matching = (List<string>)ViewBag.Matching;
     var missing = (List<string>)ViewBag.Missing;
+
+    // Rows of (label, score, weight %). Older results (scoring version 1) used different criteria and fixed weights.
+    var rows = new List<(string Label, int Value, int Weight)>();
+    if (d is not null)
+    {
+        if (d.Scores.ScoringVersion >= 2)
+        {
+            var w = (d.Weights ?? new MatchWeights()).Normalized();
+            rows.Add(("Technical skills", d.Scores.Technical, (int)Math.Round(w.Technical)));
+            rows.Add(("Experience", d.Scores.Experience, (int)Math.Round(w.Experience)));
+            rows.Add(("Job responsibilities", d.Scores.Responsibilities, (int)Math.Round(w.Responsibilities)));
+            rows.Add(("Location & work mode", d.Scores.Location, (int)Math.Round(w.Location)));
+            rows.Add(("Education", d.Scores.Education, (int)Math.Round(w.Education)));
+        }
+        else
+        {
+            rows.Add(("Technical skills", d.Scores.Technical, 35));
+            rows.Add(("Experience", d.Scores.Experience, 20));
+            rows.Add(("Job requirements", d.Scores.Requirements ?? 0, 20));
+            rows.Add(("Job title", d.Scores.Title ?? 0, 15));
+            rows.Add(("Location & work mode", d.Scores.LocationWorkMode ?? 0, 10));
+        }
+    }
+    var recCss = d?.Recommendation switch { "Recommended" => "success", "Consider" => "warning", "Not recommended" => "secondary", _ => "light" };
 }
 <a asp-action="Index" class="small">&larr; Matching results</a>
 <div class="d-flex justify-content-between align-items-start my-2">
@@ -12,7 +36,10 @@
         <h1 class="h3 mb-1">@Model.Job.Title</h1>
         <div class="text-muted">@Model.Job.CompanyName · @(Model.Job.Location ?? "-")</div>
     </div>
-    <div class="display-6">@Model.MatchScore%</div>
+    <div class="text-end">
+        <div class="display-6">@Model.MatchScore%</div>
+        @if (!string.IsNullOrEmpty(d?.Recommendation)) { <span class="badge text-bg-@recCss">@d!.Recommendation</span> }
+    </div>
 </div>
 <a asp-controller="Jobs" asp-action="Details" asp-route-id="@Model.JobId" class="btn btn-outline-secondary btn-sm mb-3">View job</a>
 
@@ -22,20 +49,26 @@
         @if (d is null) { <span class="text-muted">No breakdown stored.</span> }
         else
         {
-            foreach (var (label, value, weight) in new[] {
-                ("Technical skills", d.Scores.Technical, 35), ("Experience", d.Scores.Experience, 20),
-                ("Job requirements", d.Scores.Requirements, 20), ("Job title", d.Scores.Title, 15),
-                ("Location & work mode", d.Scores.LocationWorkMode, 10) })
+            foreach (var (label, value, weight) in rows)
             {
                 <div class="small d-flex justify-content-between"><span>@label (@weight%)</span><span>@value%</span></div>
                 <div class="progress mb-2" style="height:6px"><div class="progress-bar" style="width:@value%"></div></div>
             }
-            <div class="small text-muted">@(d.Scores.UsedAi ? "Deterministic rules + AI assessment" : "Deterministic rules only (AI unavailable)")</div>
+            <div class="small text-muted">@(d.Scores.UsedAi ? "Rules + AI assessment" : "Rules only (AI unavailable)")@(d.Scores.ScoringVersion < 2 ? " · older scoring method, will be updated automatically" : "")</div>
         }
     </div></div></div>
     <div class="col-md-6"><div class="card h-100"><div class="card-body">
-        <h2 class="h6">Compatibility</h2>
-        @if (d is not null) { <p class="mb-1"><strong>Experience:</strong> @d.ExperienceCompatibility</p><p><strong>Location:</strong> @d.LocationCompatibility</p> }
+        <h2 class="h6">Does it fit?</h2>
+        @if (d is not null)
+        {
+            <p class="mb-1">
+                @if (d.ExperienceMatch is { } em) { <span class="badge text-bg-@(em ? "success" : "warning") me-1">Experience @(em ? "matches" : "below requirement")</span> }
+                @if (d.LocationMatch is { } lm) { <span class="badge text-bg-@(lm ? "success" : "warning")">Location @(lm ? "matches" : "does not match")</span> }
+            </p>
+            <p class="mb-1"><strong>Experience:</strong> @d.ExperienceCompatibility</p>
+            <p class="mb-1"><strong>Location:</strong> @d.LocationCompatibility</p>
+            @if (!string.IsNullOrEmpty(d.EducationCompatibility)) { <p class="mb-2"><strong>Education:</strong> @d.EducationCompatibility</p> }
+        }
         <h2 class="h6">Explanation</h2>
         <p class="mb-0">@Model.Explanation</p>
     </div></div></div>
