@@ -27,7 +27,7 @@ public class AlertSyncService(
     {
         var due = DateTime.UtcNow - MinInterval;
         var boxes = await db.UserMailboxes
-            .Where(m => m.IsEnabled && (m.LastCheckedAt == null || m.LastCheckedAt < due)).ToListAsync(ct);
+            .Where(m => m.IsEnabled && !db.Users.Any(u => u.Id == m.UserId && !u.SearchEnabled) && (m.LastCheckedAt == null || m.LastCheckedAt < due)).ToListAsync(ct);
 
         int jobs = 0, failures = 0;
         foreach (var box in boxes)

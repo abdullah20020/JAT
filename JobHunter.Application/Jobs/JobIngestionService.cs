@@ -117,6 +117,7 @@ public class JobIngestionService(IAppDbContext db, ILogger<JobIngestionService> 
         JobUrl = d.JobUrl,
         PublishedAt = d.PublishedAt,
         DiscoveredAt = DateTime.UtcNow,
+        LastSeenAt = DateTime.UtcNow,
         ContentHash = hash
     };
 }

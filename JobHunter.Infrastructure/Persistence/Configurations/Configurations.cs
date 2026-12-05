@@ -1,4 +1,5 @@
 using JobHunter.Domain.Entities;
+using JobHunter.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -151,5 +152,71 @@ public class UserJobLeadConfiguration : IEntityTypeConfiguration<UserJobLead>
         b.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         b.HasOne(x => x.Job).WithMany().HasForeignKey(x => x.JobId).OnDelete(DeleteBehavior.Cascade);
         b.HasIndex(x => new { x.UserId, x.JobId }).IsUnique();
+    }
+}
+
+public class JobSourceConfiguration : IEntityTypeConfiguration<JobSource>
+{
+    public void Configure(EntityTypeBuilder<JobSource> b)
+    {
+        b.Property(x => x.Key).HasMaxLength(50).IsRequired();
+        b.Property(x => x.DisplayName).HasMaxLength(100).IsRequired();
+        b.Property(x => x.Kind).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.LastError).HasMaxLength(500);
+        b.HasIndex(x => x.Key).IsUnique();
+
+        // Known sources. Tavily stays off until its provider exists.
+        b.HasData(
+            new JobSource { Id = 1, Key = "Greenhouse", DisplayName = "Greenhouse job boards", Kind = JobSourceKind.Api },
+            new JobSource { Id = 2, Key = "Adzuna", DisplayName = "Adzuna", Kind = JobSourceKind.Api },
+            new JobSource { Id = 3, Key = "Jooble", DisplayName = "Jooble", Kind = JobSourceKind.Api },
+            new JobSource { Id = 4, Key = "Tavily", DisplayName = "Tavily web search", Kind = JobSourceKind.Search, IsEnabled = false },
+            new JobSource { Id = 5, Key = "LinkedIn", DisplayName = "LinkedIn (alert emails)", Kind = JobSourceKind.AlertEmail },
+            new JobSource { Id = 6, Key = "Indeed", DisplayName = "Indeed (alert emails)", Kind = JobSourceKind.AlertEmail },
+            new JobSource { Id = 7, Key = "Bayt", DisplayName = "Bayt (alert emails)", Kind = JobSourceKind.AlertEmail },
+            new JobSource { Id = 8, Key = "Wuzzuf", DisplayName = "Wuzzuf (alert emails)", Kind = JobSourceKind.AlertEmail },
+            new JobSource { Id = 9, Key = "Manual", DisplayName = "Added by hand", Kind = JobSourceKind.Manual });
+    }
+}
+
+public class NotificationConfiguration : IEntityTypeConfiguration<Notification>
+{
+    public void Configure(EntityTypeBuilder<Notification> b)
+    {
+        b.Property(x => x.Type).HasConversion<string>().HasMaxLength(30);
+        b.Property(x => x.Title).HasMaxLength(200).IsRequired();
+        b.Property(x => x.Message).HasMaxLength(1000);
+        b.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne(x => x.Job).WithMany().HasForeignKey(x => x.JobId).OnDelete(DeleteBehavior.Cascade);
+        b.HasIndex(x => new { x.UserId, x.IsRead, x.CreatedAt });
+        // One notification per user, job and type, so a job never notifies twice.
+        b.HasIndex(x => new { x.UserId, x.Type, x.JobId }).IsUnique().HasFilter("[JobId] IS NOT NULL");
+    }
+}
+
+public class SearchExecutionLogConfiguration : IEntityTypeConfiguration<SearchExecutionLog>
+{
+    public void Configure(EntityTypeBuilder<SearchExecutionLog> b)
+    {
+        b.Property(x => x.SourceKey).HasMaxLength(50).IsRequired();
+        b.Property(x => x.Query).HasMaxLength(500);
+        b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.Error).HasMaxLength(500);
+        // Plain columns (no foreign keys): logs must survive deleted profiles and users' jobs cleanups.
+        b.HasIndex(x => new { x.PreferenceId, x.SourceKey, x.StartedAt });
+        b.HasIndex(x => x.StartedAt);
+        b.HasIndex(x => new { x.UserId, x.StartedAt });
+    }
+}
+
+public class UserJobStateConfiguration : IEntityTypeConfiguration<UserJobState>
+{
+    public void Configure(EntityTypeBuilder<UserJobState> b)
+    {
+        b.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne(x => x.Job).WithMany().HasForeignKey(x => x.JobId).OnDelete(DeleteBehavior.Cascade);
+        b.HasIndex(x => new { x.UserId, x.JobId }).IsUnique();
+        b.HasIndex(x => new { x.UserId, x.IsSaved });
+        b.HasIndex(x => new { x.UserId, x.IsDismissed });
     }
 }

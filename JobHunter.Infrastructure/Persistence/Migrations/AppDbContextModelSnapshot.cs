@@ -104,6 +104,9 @@ namespace JobHunter.Infrastructure.Persistence.Migrations
                     b.Property<bool>("PhoneNumberConfirmed")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("SearchEnabled")
+                        .HasColumnType("bit");
+
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("nvarchar(max)");
 
@@ -202,6 +205,9 @@ namespace JobHunter.Infrastructure.Persistence.Migrations
                     b.Property<string>("JobUrl")
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime?>("LastSeenAt")
+                        .HasColumnType("datetime2");
 
                     b.Property<string>("Location")
                         .HasMaxLength(200)
@@ -357,6 +363,187 @@ namespace JobHunter.Infrastructure.Persistence.Migrations
                     b.ToTable("JobMatchResults");
                 });
 
+            modelBuilder.Entity("JobHunter.Domain.Entities.JobSource", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ConsecutiveFailures")
+                        .HasColumnType("int");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("LastRunAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("LastSuccessAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Key")
+                        .IsUnique();
+
+                    b.ToTable("JobSources");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            ConsecutiveFailures = 0,
+                            DisplayName = "Greenhouse job boards",
+                            IsEnabled = true,
+                            Key = "Greenhouse",
+                            Kind = "Api"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            ConsecutiveFailures = 0,
+                            DisplayName = "Adzuna",
+                            IsEnabled = true,
+                            Key = "Adzuna",
+                            Kind = "Api"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            ConsecutiveFailures = 0,
+                            DisplayName = "Jooble",
+                            IsEnabled = true,
+                            Key = "Jooble",
+                            Kind = "Api"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            ConsecutiveFailures = 0,
+                            DisplayName = "Tavily web search",
+                            IsEnabled = false,
+                            Key = "Tavily",
+                            Kind = "Search"
+                        },
+                        new
+                        {
+                            Id = 5,
+                            ConsecutiveFailures = 0,
+                            DisplayName = "LinkedIn (alert emails)",
+                            IsEnabled = true,
+                            Key = "LinkedIn",
+                            Kind = "AlertEmail"
+                        },
+                        new
+                        {
+                            Id = 6,
+                            ConsecutiveFailures = 0,
+                            DisplayName = "Indeed (alert emails)",
+                            IsEnabled = true,
+                            Key = "Indeed",
+                            Kind = "AlertEmail"
+                        },
+                        new
+                        {
+                            Id = 7,
+                            ConsecutiveFailures = 0,
+                            DisplayName = "Bayt (alert emails)",
+                            IsEnabled = true,
+                            Key = "Bayt",
+                            Kind = "AlertEmail"
+                        },
+                        new
+                        {
+                            Id = 8,
+                            ConsecutiveFailures = 0,
+                            DisplayName = "Wuzzuf (alert emails)",
+                            IsEnabled = true,
+                            Key = "Wuzzuf",
+                            Kind = "AlertEmail"
+                        },
+                        new
+                        {
+                            Id = 9,
+                            ConsecutiveFailures = 0,
+                            DisplayName = "Added by hand",
+                            IsEnabled = true,
+                            Key = "Manual",
+                            Kind = "Manual"
+                        });
+                });
+
+            modelBuilder.Entity("JobHunter.Domain.Entities.Notification", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsRead")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("JobId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("MatchResultId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Message")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("JobId");
+
+                    b.HasIndex("UserId", "IsRead", "CreatedAt");
+
+                    b.HasIndex("UserId", "Type", "JobId")
+                        .IsUnique()
+                        .HasFilter("[JobId] IS NOT NULL");
+
+                    b.ToTable("Notifications");
+                });
+
             modelBuilder.Entity("JobHunter.Domain.Entities.RecruitmentPost", b =>
                 {
                     b.Property<int>("Id")
@@ -404,6 +591,61 @@ namespace JobHunter.Infrastructure.Persistence.Migrations
                         .HasFilter("[ExternalId] IS NOT NULL");
 
                     b.ToTable("RecruitmentPosts");
+                });
+
+            modelBuilder.Entity("JobHunter.Domain.Entities.SearchExecutionLog", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("DurationMs")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("NewJobCount")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("PreferenceId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Query")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("ResultCount")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SourceKey")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("UserId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StartedAt");
+
+                    b.HasIndex("UserId", "StartedAt");
+
+                    b.HasIndex("PreferenceId", "SourceKey", "StartedAt");
+
+                    b.ToTable("SearchExecutionLogs");
                 });
 
             modelBuilder.Entity("JobHunter.Domain.Entities.UserCV", b =>
@@ -526,6 +768,44 @@ namespace JobHunter.Infrastructure.Persistence.Migrations
                     b.HasIndex("UserId", "IsActive");
 
                     b.ToTable("UserJobPreferences");
+                });
+
+            modelBuilder.Entity("JobHunter.Domain.Entities.UserJobState", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("IsDismissed")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsSaved")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("JobId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("JobId");
+
+                    b.HasIndex("UserId", "IsDismissed");
+
+                    b.HasIndex("UserId", "IsSaved");
+
+                    b.HasIndex("UserId", "JobId")
+                        .IsUnique();
+
+                    b.ToTable("UserJobStates");
                 });
 
             modelBuilder.Entity("JobHunter.Domain.Entities.UserMailbox", b =>
@@ -807,6 +1087,24 @@ namespace JobHunter.Infrastructure.Persistence.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("JobHunter.Domain.Entities.Notification", b =>
+                {
+                    b.HasOne("JobHunter.Domain.Entities.Job", "Job")
+                        .WithMany()
+                        .HasForeignKey("JobId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("JobHunter.Domain.Entities.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Job");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("JobHunter.Domain.Entities.UserCV", b =>
                 {
                     b.HasOne("JobHunter.Domain.Entities.ApplicationUser", "User")
@@ -844,6 +1142,25 @@ namespace JobHunter.Infrastructure.Persistence.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("JobHunter.Domain.Entities.UserJobState", b =>
+                {
+                    b.HasOne("JobHunter.Domain.Entities.Job", "Job")
+                        .WithMany()
+                        .HasForeignKey("JobId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("JobHunter.Domain.Entities.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Job");
 
                     b.Navigation("User");
                 });

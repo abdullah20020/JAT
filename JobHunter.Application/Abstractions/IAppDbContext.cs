@@ -7,6 +7,10 @@ namespace JobHunter.Application.Abstractions;
 public interface IAppDbContext
 {
     DbSet<ApplicationUser> Users { get; }
+    DbSet<JobSource> JobSources { get; }
+    DbSet<Notification> Notifications { get; }
+    DbSet<SearchExecutionLog> SearchExecutionLogs { get; }
+    DbSet<UserJobState> UserJobStates { get; }
     DbSet<UserMailbox> UserMailboxes { get; }
     DbSet<UserJobLead> UserJobLeads { get; }
     DbSet<UserCV> UserCVs { get; }

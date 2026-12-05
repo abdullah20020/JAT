@@ -8,6 +8,10 @@ namespace JobHunter.Infrastructure.Persistence;
 public class AppDbContext(DbContextOptions<AppDbContext> options)
     : IdentityDbContext<ApplicationUser>(options), IAppDbContext
 {
+    public DbSet<JobSource> JobSources => Set<JobSource>();
+    public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<SearchExecutionLog> SearchExecutionLogs => Set<SearchExecutionLog>();
+    public DbSet<UserJobState> UserJobStates => Set<UserJobState>();
     public DbSet<UserMailbox> UserMailboxes => Set<UserMailbox>();
     public DbSet<UserJobLead> UserJobLeads => Set<UserJobLead>();
     public DbSet<UserCV> UserCVs => Set<UserCV>();

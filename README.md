@@ -86,6 +86,13 @@ dotnet user-secrets set "JobSources:Adzuna:AppKey" "<key>"
 dotnet user-secrets set "JobSources:Jooble:ApiKey" "<key>"
 ```
 
+## Switches
+
+- **Per source:** the `JobSources` table has one row per source. Set `IsEnabled = 0` to stop searching that source for everyone
+  (for example `UPDATE JobSources SET IsEnabled = 0 WHERE [Key] = 'Jooble'`). `Tavily` starts disabled.
+- **Per user:** `AspNetUsers.SearchEnabled = 0` pauses background searching, alert-mailbox reading and matching for that user.
+  (A toggle for it in the UI comes with the dashboard changes.)
+
 ## Adding things
 
 - **A job source**: implement `IJobSource` (Application) and register it in `Infrastructure/DependencyInjection.cs`.

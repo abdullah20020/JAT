@@ -11,3 +11,9 @@ public enum ApplicationStatus
 }
 
 public enum ApplicationChannel { None = 0, Email = 1, CareerSite = 2, LinkedIn = 3 }
+
+public enum JobSourceKind { Api = 0, AlertEmail = 1, Search = 2, Manual = 3 }
+
+public enum NotificationType { MatchThreshold = 0, SourceProblem = 1, System = 2 }
+
+public enum SearchStatus { Success = 0, Failed = 1, Skipped = 2 }

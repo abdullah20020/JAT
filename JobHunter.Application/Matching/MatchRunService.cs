@@ -24,7 +24,7 @@ public class MatchRunService(IAppDbContext db, IJobMatchingService matcher, ILog
     public async Task<MatchRunSummary> RunAsync(CancellationToken ct = default)
     {
         var cvs = await db.UserCVs.AsNoTracking().Include(c => c.Profile)
-            .Where(c => c.IsActive && c.Profile != null).ToListAsync(ct);
+            .Where(c => c.IsActive && c.Profile != null && !db.Users.Any(u => u.Id == c.UserId && !u.SearchEnabled)).ToListAsync(ct);
 
         int users = 0, evaluated = 0, stored = 0;
         var cutoff = DateTime.UtcNow.AddDays(-LookbackDays);

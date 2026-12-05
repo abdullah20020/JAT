@@ -22,7 +22,12 @@ public class JobDiscoveryService(
 {
     public async Task<DiscoverySummary> DiscoverAsync(CancellationToken ct = default)
     {
-        var profiles = await db.UserJobPreferences.AsNoTracking().Where(p => p.IsActive).ToListAsync(ct);
+        // Only profiles of users who have not paused automated searches.
+        var profiles = await db.UserJobPreferences.AsNoTracking()
+            .Where(p => p.IsActive && !db.Users.Any(u => u.Id == p.UserId && !u.SearchEnabled)).ToListAsync(ct);
+        // A source switched off in the JobSources table is skipped for everyone.
+        var disabled = (await db.JobSources.AsNoTracking().Where(s => !s.IsEnabled).Select(s => s.Key).ToListAsync(ct))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
         int fetched = 0, stored = 0, failed = 0;
 
         // Many users may share the same search; query each distinct one once per source.
@@ -33,7 +38,7 @@ public class JobDiscoveryService(
                              string.Join('|', c.ExcludedKeywords) + "#" + c.Location + "#" + c.WorkMode)
             .ToList();
 
-        foreach (var source in sources)
+        foreach (var source in sources.Where(s => !disabled.Contains(s.Name)))
         {
             foreach (var c in criteria)
             {
