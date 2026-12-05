@@ -36,8 +36,7 @@ public static class DeterministicScorer
     public static Result Score(CvData cv, JobDto job, UserJobPreference? pref)
     {
         var jobText = $"{job.Title}\n{job.Description}".ToLowerInvariant();
-        var cvSkills = cv.TechnicalSkills.Concat(cv.Skills).Where(s => !string.IsNullOrWhiteSpace(s))
-                         .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var cvSkills = cv.AllSkills();
 
         // Excluded keywords are a hard no.
         var excluded = JobFilter.SplitList(pref?.ExcludedKeywords).Any(k => ContainsTerm(jobText, k.ToLowerInvariant()));

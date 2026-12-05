@@ -49,7 +49,7 @@ public partial class ApplicationDraftService(ILlmClient llm, ILogger<Application
     public static ApplicationDraft Template(CvData cv, Job job, string name, IReadOnlyList<string> matchingSkills)
     {
         var company = string.IsNullOrWhiteSpace(job.CompanyName) ? "" : $" at {job.CompanyName}";
-        var skills = matchingSkills.Count > 0 ? matchingSkills : cv.TechnicalSkills;
+        var skills = matchingSkills.Count > 0 ? matchingSkills : cv.TechStack();
         var skillText = skills.Count > 0 ? string.Join(", ", skills.Take(6)) : null;
         var years = cv.TotalExperienceYears > 0 ? $"{cv.TotalExperienceYears:0.#} years of experience" : null;
         var recent = cv.PreviousPositions.FirstOrDefault(p => !string.IsNullOrWhiteSpace(p.Title))?.Title;
@@ -93,7 +93,7 @@ public partial class ApplicationDraftService(ILlmClient llm, ILogger<Application
 
         var prompt = "Candidate name: " + name + "\n<cv>\n" + JsonSerializer.Serialize(new
         {
-            cv.TotalExperienceYears, cv.TechnicalSkills, cv.Skills,
+            cv.TotalExperienceYears, cv.ProgrammingLanguages, cv.Frameworks, cv.TechnicalSkills, cv.Skills,
             positions = cv.PreviousPositions.Take(6), cv.Education, cv.Certifications
         }) + "\n</cv>\nSkills the job asks for that the CV has: " + string.Join(", ", matchingSkills) +
         $"\n<job>\nTitle: {job.Title}\nCompany: {job.CompanyName}\nDescription:\n{description}\n</job>";

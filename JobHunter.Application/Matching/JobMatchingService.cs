@@ -79,7 +79,7 @@ public class JobMatchingService(ILlmClient llm, ILogger<JobMatchingService> logg
         var score = det.Excluded ? 0 : MatchWeights.Overall(tech, exp, req, title, loc);
 
         // Matching skills: deterministic list plus AI-reported ones, but only skills the CV really lists.
-        var cvSkills = cv.TechnicalSkills.Concat(cv.Skills).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var cvSkills = cv.AllSkills().ToHashSet(StringComparer.OrdinalIgnoreCase);
         var matching = det.Matching.ToList();
         if (ai is not null)
             matching.AddRange(ai.MatchingSkills.Select(s => s?.Trim() ?? "").Where(s => s.Length is > 0 and <= 100 && cvSkills.Contains(s)));
@@ -109,8 +109,11 @@ public class JobMatchingService(ILlmClient llm, ILogger<JobMatchingService> logg
         var candidate = new
         {
             cv.TotalExperienceYears,
+            cv.ProgrammingLanguages,
+            cv.Frameworks,
             cv.TechnicalSkills,
             cv.Skills,
+            projects = cv.Projects.Take(6).Select(p => new { p.Name, p.Technologies }),
             positions = cv.PreviousPositions.Take(8).Select(p => new { p.Title, p.Company, p.Period }),
             cv.Education,
             cv.PreferredJobTitles,

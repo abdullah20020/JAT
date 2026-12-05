@@ -3,6 +3,7 @@
 @{
     ViewData["Title"] = Model.FileName;
     var d = ViewBag.Data as CvData;
+    var v = d?.Verification;
 }
 <a asp-action="Index" class="small">&larr; My CVs</a>
 <div class="d-flex justify-content-between align-items-center my-2">
@@ -16,33 +17,76 @@
 }
 else
 {
-    <p class="text-muted">Analyzed @Model.Profile!.ParsedAt.ToString("yyyy-MM-dd HH:mm") UTC</p>
+    <p class="text-muted small mb-2">Analyzed @Model.Profile!.ParsedAt.ToString("yyyy-MM-dd HH:mm") UTC. This was read automatically from your CV: please check it.</p>
+
+    @if (v is not null)
+    {
+        var css = v.Confidence switch { "high" => "success", "medium" => "warning", _ => "danger" };
+        <div class="alert alert-@css py-2 small">
+            <strong>Reading confidence: @v.Confidence.</strong>
+            @foreach (var n in v.Notes) { <div>@n</div> }
+            @if (v.DroppedExamples.Count > 0) { <div class="text-muted">Removed: @string.Join(", ", v.DroppedExamples)@(v.DroppedCount > v.DroppedExamples.Count ? ", ..." : "")</div> }
+            @if (v.Confidence == "low") { <div>If this looks wrong, make sure the file has selectable text (not a scanned image) and try Re-analyze.</div> }
+        </div>
+    }
+    else
+    {
+        <div class="alert alert-secondary py-2 small">This CV was analyzed before the verification checks existed. Use Re-analyze to run them and to read the newer fields (languages, frameworks, projects).</div>
+    }
+
     <div class="row g-3">
         <div class="col-md-6"><div class="card h-100"><div class="card-body">
             <h2 class="h6">Contact</h2>
             <div>@(d.FullName ?? "-")</div><div>@(d.Email ?? "-")</div><div>@(d.Phone ?? "-")</div><div>@(d.Location ?? "-")</div>
-            <div class="mt-2"><strong>@d.TotalExperienceYears</strong> years of experience</div>
+            <div class="mt-2"><strong>@d.TotalExperienceYears</strong> years of experience
+                @if (v is not null && v.ExperienceSource != "ai") { <span class="text-muted small">(from @(v.ExperienceSource == "dates" ? "your job dates" : "your CV's statement"))</span> }
+            </div>
         </div></div></div>
         <div class="col-md-6"><div class="card h-100"><div class="card-body">
             <h2 class="h6">Preferred job titles</h2>
+            @if (d.PreferredJobTitles.Count == 0) { <span class="text-muted">None found</span> }
             @foreach (var t in d.PreferredJobTitles) { <span class="badge text-bg-primary me-1">@t</span> }
+            <h2 class="h6 mt-3">Preferred locations</h2>
+            @if (d.PreferredLocations.Count == 0) { <span class="text-muted">None found</span> }
+            @foreach (var l in d.PreferredLocations) { <span class="badge text-bg-info me-1">@l</span> }
             <h2 class="h6 mt-3">Certifications</h2>
             @if (d.Certifications.Count == 0) { <span class="text-muted">None</span> }
             @foreach (var c in d.Certifications) { <div>@c</div> }
         </div></div></div>
         <div class="col-12"><div class="card"><div class="card-body">
-            <h2 class="h6">Technical skills</h2>
-            @foreach (var s in d.TechnicalSkills) { <span class="badge text-bg-dark me-1 mb-1">@s</span> }
+            <h2 class="h6">Programming languages</h2>
+            @if (d.ProgrammingLanguages.Count == 0) { <span class="text-muted">None found</span> }
+            @foreach (var s in d.ProgrammingLanguages) { <span class="badge text-bg-dark me-1 mb-1">@s</span> }
+            <h2 class="h6 mt-3">Frameworks</h2>
+            @if (d.Frameworks.Count == 0) { <span class="text-muted">None found</span> }
+            @foreach (var s in d.Frameworks) { <span class="badge text-bg-dark me-1 mb-1">@s</span> }
+            <h2 class="h6 mt-3">Tools and technologies</h2>
+            @if (d.TechnicalSkills.Count == 0) { <span class="text-muted">None found</span> }
+            @foreach (var s in d.TechnicalSkills) { <span class="badge text-bg-secondary me-1 mb-1">@s</span> }
             <h2 class="h6 mt-3">Other skills</h2>
-            @foreach (var s in d.Skills) { <span class="badge text-bg-secondary me-1 mb-1">@s</span> }
+            @if (d.Skills.Count == 0) { <span class="text-muted">None found</span> }
+            @foreach (var s in d.Skills) { <span class="badge text-bg-light border me-1 mb-1">@s</span> }
         </div></div></div>
         <div class="col-md-6"><div class="card h-100"><div class="card-body">
             <h2 class="h6">Previous positions</h2>
+            @if (d.PreviousPositions.Count == 0) { <span class="text-muted">None found</span> }
             @foreach (var p in d.PreviousPositions) { <div class="mb-1"><strong>@p.Title</strong> @(p.Company is null ? "" : "- " + p.Company) <span class="text-muted small">@p.Period</span></div> }
         </div></div></div>
         <div class="col-md-6"><div class="card h-100"><div class="card-body">
             <h2 class="h6">Education</h2>
+            @if (d.Education.Count == 0) { <span class="text-muted">None found</span> }
             @foreach (var e in d.Education) { <div>@e</div> }
+        </div></div></div>
+        <div class="col-12"><div class="card"><div class="card-body">
+            <h2 class="h6">Projects</h2>
+            @if (d.Projects.Count == 0) { <span class="text-muted">None found</span> }
+            @foreach (var p in d.Projects)
+            {
+                <div class="mb-2"><strong>@p.Name</strong>
+                    @if (!string.IsNullOrWhiteSpace(p.Description)) { <div class="small">@p.Description</div> }
+                    @foreach (var t in p.Technologies) { <span class="badge text-bg-secondary me-1">@t</span> }
+                </div>
+            }
         </div></div></div>
     </div>
 }

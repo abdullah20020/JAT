@@ -69,6 +69,19 @@ dotnet user-secrets set "Smtp:FromAddress" "<from address>"
    - Career site / LinkedIn: JobHunter never submits. It prepares a cover letter and sends you to the official page.
    - Sending runs in `SendApplicationJob` with an atomic claim and no automatic retries, so an email is never sent twice.
 
+## How a CV is read
+
+The AI extracts: name, contact details, skills, programming languages, frameworks, tools, years of experience, previous positions,
+education, certifications, projects, preferred job titles and preferred locations. It is treated as a reader, not as a source of facts:
+
+- Anything it lists that cannot be found in the CV text is **removed** (skills, languages, frameworks, certifications, education,
+  projects, positions; contact details and the name must appear in the CV). The CV page shows what was removed and a confidence level.
+- **Years of experience** are cross-checked against the job date ranges in the CV (overlaps counted once). If the AI's number
+  disagrees by more than 1.5 years, the dates win; without dates, an explicit "N years of experience" statement is used.
+- A CV with almost no text (for example a scanned image) is refused before any AI call.
+- Text in a CV that tries to instruct the AI is ignored and noted.
+- Profiles analyzed before these checks keep working; use **Re-analyze** to run them.
+
 ## Job sources
 
 | Source | How it works | Setup |
