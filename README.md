@@ -34,6 +34,9 @@ Non-secret defaults live in `JobHunter.Web/appsettings.json`. **Never commit sec
 | Setting | Purpose |
 |---|---|
 | `ConnectionStrings:DefaultConnection` | SQL Server. Default: `localhost`, database `JobHunterDb`, Windows authentication. |
+| `Llm:Provider` | `Anthropic` (default) or `Gemini`. |
+| `Gemini:ApiKey` / `Gemini:Model` / `Gemini:RequestsPerMinute` | Gemini settings. **`Model` is empty on purpose**: set it to a model your key can use. Lower `RequestsPerMinute` if you see 429 errors. |
+| `JobSources:Tavily:*` | `ApiKey`, `IncludeDomains`, `ExcludeDomains`, `TimeRange`, `UseAiExtraction`, `RequestsPerMinute`. The source is **off** until you enable it (see "Job sources"). |
 | `Llm:ApiKey` / `Llm:Model` | AI provider (Anthropic Messages API). Without a key CV parsing is unavailable, matching uses rules only, and drafts use a template. |
 | `Smtp:*` | `Host`, `Port`, `Security` (`StartTls`/`SslOnConnect`/`None`), `User`, `Password`, `FromAddress`, `FromName`. Required to send applications. |
 | `JobSources:Greenhouse:Boards` | Greenhouse board tokens to watch (the part after `boards.greenhouse.io/`). |
@@ -74,6 +77,7 @@ dotnet user-secrets set "Smtp:FromAddress" "<from address>"
 | Adzuna | Adzuna's official search API, cached for 1 hour. Adzuna covers only: AT, AU, BE, BR, CA, CH, DE, ES, FR, GB, IN, IT, MX, NL, NZ, PL, SG, US, ZA. It does **not** cover Egypt or the Gulf. | Free key, then `user-secrets` for `AppId`/`AppKey`, and set `Countries`. |
 | Job alert emails (per user) | LinkedIn, Indeed, Bayt and Wuzzuf do not offer job data to apps, but all email job alerts. Each user creates alerts on those sites and connects their own mailbox in **Settings** (Gmail, Yahoo, iCloud or Zoho, with an app password). A background job reads it every 15+ minutes over IMAP, **read-only**, opening only mail sent by those four sites. Gives title, company, location and the official link (no full description). Jobs found this way are scored for that user even if the title does not fit a search profile. | Nothing in config. Users connect their mailbox in **Settings**. Outlook / Microsoft 365 need OAuth and are not supported. |
 | Jooble | Jooble's job-search API (aggregator). Covers Egypt, the UAE, Saudi Arabia and other countries; cached for 1 hour. | Request a free key at jooble.org/api/about, then `user-secrets` for `JobSources:Jooble:ApiKey` and set `JobSources:Jooble:Locations`. |
+| Tavily web search | Searches job boards and career pages through Tavily's API (query like `.NET Developer OR C# Developer jobs in Egypt remote`). Returns web pages with a short excerpt, not structured jobs, so each hit is checked and read heuristically (optionally by the AI). Only the **link and excerpt are stored; pages are never opened.** Results are cached for an hour. Relevance to a profile is judged later by matching. | Key from tavily.com, `user-secrets` for `JobSources:Tavily:ApiKey`, then `UPDATE JobSources SET IsEnabled = 1 WHERE [Key] = 'Tavily'`. Remove `linkedin.com` from `IncludeDomains` to leave LinkedIn links out. |
 | Add a job (page) | Paste the details of a job you found yourself. Nothing is fetched from the link. | None. **Discovered Jobs -> Add a job**. |
 
 No job site is scraped and no site credentials are stored. LinkedIn applications are always completed by you on linkedin.com.
@@ -85,6 +89,12 @@ dotnet user-secrets set "JobSources:Adzuna:AppId" "<id>"
 dotnet user-secrets set "JobSources:Adzuna:AppKey" "<key>"
 dotnet user-secrets set "JobSources:Jooble:ApiKey" "<key>"
 ```
+
+## Reliability of outside calls
+
+Every outgoing HTTP client (AI providers and job sources) goes through one policy: retry with exponential back-off and jitter on
+429/5xx/timeouts/network errors, a circuit breaker, per-attempt and total timeouts, and a requests-per-minute budget per provider.
+HTTP request URLs are not logged (some providers take keys in the URL), only warnings and errors.
 
 ## Switches
 

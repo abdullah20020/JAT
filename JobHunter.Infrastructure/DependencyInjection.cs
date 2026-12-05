@@ -6,6 +6,8 @@ using JobHunter.Application.Jobs;
 using JobHunter.Infrastructure.BackgroundJobs;
 using JobHunter.Application.Applications;
 using JobHunter.Infrastructure.Cvs;
+using JobHunter.Infrastructure.Http;
+using Microsoft.Extensions.Options;
 using JobHunter.Application.Mailboxes;
 using JobHunter.Infrastructure.Email;
 using JobHunter.Infrastructure.Mailboxes;
@@ -41,44 +43,70 @@ public static class DependencyInjection
             .AddDefaultTokenProviders();
 
         services.Configure<StorageOptions>(config.GetSection("Storage"));
-        services.Configure<LlmOptions>(config.GetSection("Llm"));
         services.AddSingleton(new ContentRootProvider(contentRoot));
         services.AddSingleton<ICvFileStorage, LocalCvFileStorage>();
         services.AddSingleton<ICvTextExtractor, CvTextExtractor>();
-        services.AddHttpClient<ILlmClient, AnthropicLlmClient>((sp, http) =>
-        {
-            var o = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<LlmOptions>>().Value;
-            http.BaseAddress = new Uri(o.BaseUrl);
-            http.Timeout = TimeSpan.FromSeconds(90);
-        });
-
-        services.Configure<GreenhouseOptions>(config.GetSection("JobSources:Greenhouse"));
         services.AddMemoryCache();
+
+        // ---- AI provider: "Anthropic" (default) or "Gemini", chosen with Llm:Provider ----
+        services.Configure<LlmOptions>(config.GetSection("Llm"));
+        services.Configure<GeminiOptions>(config.GetSection("Gemini"));
+        var llm = config.GetSection("Llm").Get<LlmOptions>() ?? new();
+        var gemini = config.GetSection("Gemini").Get<GeminiOptions>() ?? new();
+        services.AddHttpClient<AnthropicLlmClient>((sp, http) =>
+            {
+                http.BaseAddress = new Uri(sp.GetRequiredService<IOptions<LlmOptions>>().Value.BaseUrl);
+                http.Timeout = TimeSpan.FromSeconds(220);
+            })
+            .AddProviderResilience(ProviderPolicy.Llm(llm.RequestsPerMinute));
+        services.AddHttpClient<GeminiLlmClient>((sp, http) =>
+            {
+                http.BaseAddress = new Uri(sp.GetRequiredService<IOptions<GeminiOptions>>().Value.BaseUrl);
+                http.Timeout = TimeSpan.FromSeconds(220);
+            })
+            .AddProviderResilience(ProviderPolicy.Llm(gemini.RequestsPerMinute));
+        services.AddTransient<ILlmClient>(sp =>
+            string.Equals(sp.GetRequiredService<IOptions<LlmOptions>>().Value.Provider, "Gemini", StringComparison.OrdinalIgnoreCase)
+                ? sp.GetRequiredService<GeminiLlmClient>()
+                : sp.GetRequiredService<AnthropicLlmClient>());
+
+        // ---- Job sources: each is independent and gets the same retry / timeout / circuit-breaker policy ----
+        services.Configure<GreenhouseOptions>(config.GetSection("JobSources:Greenhouse"));
         services.AddHttpClient<IJobSource, GreenhouseJobSource>((sp, http) =>
-        {
-            var o = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<GreenhouseOptions>>().Value;
-            http.BaseAddress = new Uri(o.BaseUrl);
-            http.Timeout = TimeSpan.FromSeconds(30);
-            http.DefaultRequestHeaders.UserAgent.ParseAdd("JobHunter/1.0");
-        });
+            {
+                http.BaseAddress = new Uri(sp.GetRequiredService<IOptions<GreenhouseOptions>>().Value.BaseUrl);
+                http.Timeout = TimeSpan.FromSeconds(100);
+                http.DefaultRequestHeaders.UserAgent.ParseAdd("JobHunter/1.0");
+            })
+            .AddProviderResilience(ProviderPolicy.Api());
 
         services.Configure<AdzunaOptions>(config.GetSection("JobSources:Adzuna"));
         services.AddHttpClient<IJobSource, AdzunaJobSource>((sp, http) =>
-        {
-            var o = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<AdzunaOptions>>().Value;
-            http.BaseAddress = new Uri(o.BaseUrl);
-            http.Timeout = TimeSpan.FromSeconds(30);
-            http.DefaultRequestHeaders.UserAgent.ParseAdd("JobHunter/1.0");
-        });
+            {
+                http.BaseAddress = new Uri(sp.GetRequiredService<IOptions<AdzunaOptions>>().Value.BaseUrl);
+                http.Timeout = TimeSpan.FromSeconds(100);
+                http.DefaultRequestHeaders.UserAgent.ParseAdd("JobHunter/1.0");
+            })
+            .AddProviderResilience(ProviderPolicy.Api());
 
         services.Configure<JoobleOptions>(config.GetSection("JobSources:Jooble"));
         services.AddHttpClient<IJobSource, JoobleJobSource>((sp, http) =>
-        {
-            var o = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<JoobleOptions>>().Value;
-            http.BaseAddress = new Uri(o.BaseUrl);
-            http.Timeout = TimeSpan.FromSeconds(30);
-            http.DefaultRequestHeaders.UserAgent.ParseAdd("JobHunter/1.0");
-        });
+            {
+                http.BaseAddress = new Uri(sp.GetRequiredService<IOptions<JoobleOptions>>().Value.BaseUrl);
+                http.Timeout = TimeSpan.FromSeconds(100);
+                http.DefaultRequestHeaders.UserAgent.ParseAdd("JobHunter/1.0");
+            })
+            .AddProviderResilience(ProviderPolicy.Api());
+
+        services.Configure<TavilyOptions>(config.GetSection("JobSources:Tavily"));
+        var tavily = config.GetSection("JobSources:Tavily").Get<TavilyOptions>() ?? new();
+        services.AddHttpClient<IJobSource, TavilyJobSource>((sp, http) =>
+            {
+                http.BaseAddress = new Uri(sp.GetRequiredService<IOptions<TavilyOptions>>().Value.BaseUrl);
+                http.Timeout = TimeSpan.FromSeconds(100);
+                http.DefaultRequestHeaders.UserAgent.ParseAdd("JobHunter/1.0");
+            })
+            .AddProviderResilience(ProviderPolicy.Api(tavily.RequestsPerMinute));
 
         // Per-user mailboxes: credentials are encrypted with Data Protection; keys live outside the database.
         var keysPath = config["Storage:KeysRoot"] ?? "App_Data/keys";

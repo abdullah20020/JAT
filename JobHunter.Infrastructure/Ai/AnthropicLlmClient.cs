@@ -11,6 +11,9 @@ public class LlmOptions
     public string Model { get; set; } = "claude-sonnet-5-5";
     public string BaseUrl { get; set; } = "https://api.anthropic.com/";
     public int MaxTokens { get; set; } = 2048;
+    /// <summary>Which AI provider JobHunter uses: "Anthropic" (default) or "Gemini". The keys below belong to Anthropic.</summary>
+    public string Provider { get; set; } = "Anthropic";
+    public int RequestsPerMinute { get; set; } = 50;
 }
 
 /// <summary>ILlmClient backed by the Anthropic Messages API. Never logs prompts, responses or the key.</summary>
