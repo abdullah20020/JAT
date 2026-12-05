@@ -22,6 +22,7 @@ public class JobIngestionService(IAppDbContext db, ILogger<JobIngestionService> 
         }
         if (candidates.Count == 0) return 0;
 
+        await TouchSeenAsync(candidates, ct);   // jobs we already know were seen again
         var fresh = await FilterExistingAsync(candidates, ct);
         if (fresh.Count == 0) return 0;
 
@@ -37,6 +38,56 @@ public class JobIngestionService(IAppDbContext db, ILogger<JobIngestionService> 
             logger.LogInformation("Duplicate race during ingestion ({ErrorType}); retrying one by one", ex.GetType().Name);
             foreach (var e in db.Jobs.Local.Where(j => j.Id == 0).ToList()) db.Jobs.Entry(e).State = EntityState.Detached;
             return await IngestOneByOneAsync(fresh, ct);
+        }
+    }
+
+    /// <summary>
+    /// Refreshes LastSeenAt on jobs a source still lists. Done at most once an hour per job, so a 5-minute cycle
+    /// does not rewrite every row every time.
+    /// </summary>
+    private async Task TouchSeenAsync(List<(JobDto Dto, string Hash)> items, CancellationToken ct)
+    {
+        var now = DateTime.UtcNow;
+        var stale = now.AddHours(-1);
+        var touched = 0;
+
+        foreach (var g in items.Where(i => i.Dto.ExternalId != null).GroupBy(i => i.Dto.Source))
+        {
+            var ext = g.Select(i => i.Dto.ExternalId!).ToList();
+            var jobs = await db.Jobs.Where(j => j.Source == g.Key && j.ExternalId != null && ext.Contains(j.ExternalId) &&
+                                                (j.LastSeenAt == null || j.LastSeenAt < stale)).ToListAsync(ct);
+            foreach (var j in jobs) { j.LastSeenAt = now; touched++; }
+        }
+        var hashes = items.Where(i => i.Dto.ExternalId == null).Select(i => i.Hash).ToList();
+        if (hashes.Count > 0)
+        {
+            var jobs = await db.Jobs.Where(j => j.ExternalId == null && hashes.Contains(j.ContentHash) &&
+                                                (j.LastSeenAt == null || j.LastSeenAt < stale)).ToListAsync(ct);
+            foreach (var j in jobs) { j.LastSeenAt = now; touched++; }
+        }
+        if (touched > 0) await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// Links jobs to users so they are scored for them even when the title does not fit a search profile
+    /// (their own search found them, their alert email contained them, or they added them).
+    /// </summary>
+    public async Task AddLeadsAsync(IEnumerable<string> userIds, IReadOnlyCollection<int> jobIds, string origin, CancellationToken ct = default)
+    {
+        var users = userIds.Distinct().ToList();
+        if (users.Count == 0 || jobIds.Count == 0) return;
+
+        var existing = (await db.UserJobLeads.AsNoTracking().Where(l => users.Contains(l.UserId) && jobIds.Contains(l.JobId))
+            .Select(l => new { l.UserId, l.JobId }).ToListAsync(ct)).Select(x => (x.UserId, x.JobId)).ToHashSet();
+        foreach (var u in users)
+            foreach (var id in jobIds.Distinct())
+                if (!existing.Contains((u, id)))
+                    db.UserJobLeads.Add(new UserJobLead { UserId = u, JobId = id, Origin = origin });
+        try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateException)
+        {
+            // A concurrent worker linked the same job first (unique index). Nothing is lost.
+            foreach (var e in db.UserJobLeads.Local.Where(l => l.Id == 0).ToList()) db.UserJobLeads.Entry(e).State = EntityState.Detached;
         }
     }
 

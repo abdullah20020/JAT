@@ -52,6 +52,9 @@ public static class DependencyInjection
         // Scoring settings ("Matching" section): weights, AI bound, recommendation thresholds. Bad values are corrected.
         services.AddSingleton((config.GetSection("Matching").Get<MatchingSettings>() ?? new MatchingSettings()).Validated());
 
+        // How often the same search may run again, per source ("Discovery" section).
+        services.AddSingleton((config.GetSection("Discovery").Get<DiscoverySettings>() ?? new DiscoverySettings()).Validated());
+
         // ---- AI provider: "Anthropic" (default) or "Gemini", chosen with Llm:Provider ----
         services.Configure<LlmOptions>(config.GetSection("Llm"));
         services.Configure<GeminiOptions>(config.GetSection("Gemini"));

@@ -121,6 +121,28 @@ user per run), so their ids, and any application that points at them, stay valid
 | `Matching:DeterministicShare` | 0.6 | Share of each criterion that comes from the rules (0.3-1.0). |
 | `Matching:RecommendAt` / `ConsiderAt` | 80 / 60 | Thresholds for the recommendation. |
 
+## Searching, throttling and notifications
+
+The worker wakes every 5 minutes, but the same search is not repeated before its interval has passed, so provider quotas are not
+spent every cycle. A search is one source plus one set of profile criteria; users with the same criteria share one run.
+
+| Setting (`Discovery:*`) | Default | Meaning |
+|---|---|---|
+| `DefaultIntervalMinutes` | 60 | Minutes before the same search may run again. |
+| `SourceIntervals` | `Greenhouse: 5` | Per-source override (0 = every cycle). Greenhouse is cached and cheap. |
+| `FailedRetryMinutes` | 10 | A failed search is retried after this long. |
+| `LogRetentionDays` | 30 | Older search logs are deleted. |
+
+- Every search is written to `SearchExecutionLogs` (source, criteria text, result and new-job counts, duration, status, a short error with
+  links and keys removed). The `JobSources` row of each source shows its last run, last success and consecutive failures.
+- Jobs a user's own search found are linked to that user ("leads") and scored for them even if the title is not an exact fit.
+- `Jobs.LastSeenAt` is refreshed (at most hourly) whenever a source lists a job again.
+- **Notifications:** when a new match reaches the *minimum match score of the search profile it was scored against*, the user gets one in-app
+  notification for that job (never two), at most 10 per run plus a summary. Re-scored old results never notify. The bell in the top bar
+  shows the unread count; the Notifications page lists them and opens the match. (Email notifications are not implemented.)
+- The matching job runs one at a time (Hangfire lock) and results are unique per user, job and CV, so the same job is never scored
+  twice for the same user, even with several workers.
+
 ## Reliability of outside calls
 
 Every outgoing HTTP client (AI providers and job sources) goes through one policy: retry with exponential back-off and jitter on

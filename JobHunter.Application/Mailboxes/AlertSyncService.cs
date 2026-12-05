@@ -68,26 +68,12 @@ public class AlertSyncService(
 
         await ingestion.IngestAsync(found, ct);
         var ids = await ingestion.FindIdsAsync(found, ct);
-        await AddLeadsAsync(box.UserId, ids, "LinkedInAlert", ct);
+        await ingestion.AddLeadsAsync(new[] { box.UserId }, ids, "LinkedInAlert", ct);
 
         box.LastJobCount = found.Count;
         box.LastSuccessAt = DateTime.UtcNow;
         box.LastError = null;
         box.ConsecutiveFailures = 0;
         return found.Count;
-    }
-
-    private async Task AddLeadsAsync(string userId, IReadOnlyCollection<int> jobIds, string origin, CancellationToken ct)
-    {
-        if (jobIds.Count == 0) return;
-        var existing = await db.UserJobLeads.Where(l => l.UserId == userId && jobIds.Contains(l.JobId))
-            .Select(l => l.JobId).ToListAsync(ct);
-        foreach (var id in jobIds.Except(existing).Distinct())
-            db.UserJobLeads.Add(new UserJobLead { UserId = userId, JobId = id, Origin = origin });
-        try { await db.SaveChangesAsync(ct); }
-        catch (DbUpdateException)
-        {
-            foreach (var e in db.UserJobLeads.Local.Where(l => l.Id == 0).ToList()) db.UserJobLeads.Entry(e).State = EntityState.Detached;
-        }
     }
 }

@@ -3,6 +3,7 @@ using JobHunter.Application.Abstractions;
 using JobHunter.Application.Cvs;
 using JobHunter.Application.Jobs;
 using JobHunter.Domain.Entities;
+using JobHunter.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -61,6 +62,7 @@ public class MatchRunService(
                 p.PreferredLocation, p.WorkMode));
 
             var count = 0;
+            var created = new List<(JobMatchResult Row, int Threshold, Job Job)>();
             foreach (var job in jobs)
             {
                 if (count >= MaxJobsPerUserPerRun) break;
@@ -78,9 +80,14 @@ public class MatchRunService(
                 var row = new JobMatchResult { UserId = cv.UserId, JobId = job.Id, CVProfileId = profileId };
                 Apply(row, outcome, pref.Id);
                 db.JobMatchResults.Add(row);
+                created.Add((row, pref.MinimumMatchScore, job));
             }
 
-            try { stored += await db.SaveChangesAsync(ct); }
+            try
+            {
+                stored += await db.SaveChangesAsync(ct);
+                await NotifyAsync(cv.UserId, created, ct);
+            }
             catch (DbUpdateException ex)
             {
                 // Another worker stored some of the same results first (unique index). Safe to skip.
@@ -96,6 +103,51 @@ public class MatchRunService(
             users, evaluated, stored, rescored);
         return new MatchRunSummary(users, evaluated, stored, rescored);
     }
+
+    public const int MaxNotificationsPerUserPerRun = 10;
+
+    /// <summary>
+    /// One in-app notification per new match that reaches the minimum score of the profile it was scored against.
+    /// A user never gets two for the same job (unique index), and one run sends at most a few plus a summary,
+    /// so a first run over many jobs cannot flood them. Re-scored old results never notify.
+    /// </summary>
+    private async Task NotifyAsync(string userId, List<(JobMatchResult Row, int Threshold, Job Job)> created, CancellationToken ct)
+    {
+        var hits = created.Where(c => c.Row.Id != 0 && c.Row.MatchScore >= Math.Clamp(c.Threshold, 1, 100))
+            .OrderByDescending(c => c.Row.MatchScore).ToList();
+        if (hits.Count == 0) return;
+
+        var jobIds = hits.Select(h => h.Job.Id).ToList();
+        var already = (await db.Notifications.AsNoTracking()
+            .Where(n => n.UserId == userId && n.Type == NotificationType.MatchThreshold && n.JobId != null && jobIds.Contains(n.JobId.Value))
+            .Select(n => n.JobId!.Value).ToListAsync(ct)).ToHashSet();
+        hits = hits.Where(h => !already.Contains(h.Job.Id)).ToList();
+        if (hits.Count == 0) return;
+
+        foreach (var h in hits.Take(MaxNotificationsPerUserPerRun))
+            db.Notifications.Add(new Notification
+            {
+                UserId = userId, Type = NotificationType.MatchThreshold, JobId = h.Job.Id, MatchResultId = h.Row.Id,
+                Title = $"New match {h.Row.MatchScore}%: {Clip(h.Job.Title, 150)}",
+                Message = Clip(string.Join(" · ", new[] { h.Job.CompanyName, h.Job.Location }.Where(x => !string.IsNullOrWhiteSpace(x))), 500)
+            });
+        if (hits.Count > MaxNotificationsPerUserPerRun)
+            db.Notifications.Add(new Notification
+            {
+                UserId = userId, Type = NotificationType.System,
+                Title = $"{hits.Count - MaxNotificationsPerUserPerRun} more jobs reached your match threshold",
+                Message = "Open Matches to see them all."
+            });
+
+        try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateException ex)
+        {
+            logger.LogInformation("Duplicate notifications skipped ({ErrorType})", ex.GetType().Name);
+            foreach (var e in db.Notifications.Local.Where(n => n.Id == 0).ToList()) db.Notifications.Entry(e).State = EntityState.Detached;
+        }
+    }
+
+    private static string Clip(string s, int max) => s.Length > max ? s[..max] : s;
 
     /// <summary>
     /// Brings results made with an older scoring method up to date. The row is updated in place, so anything that points at
