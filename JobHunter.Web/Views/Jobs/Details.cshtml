@@ -24,5 +24,16 @@
     {
         <a asp-controller="Applications" asp-action="Details" asp-route-id="@aid" class="btn btn-outline-secondary btn-sm">Application: @Model.ApplicationStatus</a>
     }
+    @if (Model.IsDismissed)
+    {
+        <form asp-action="Restore" asp-route-id="@job.Id" method="post"><button class="btn btn-sm btn-outline-secondary">Restore</button></form>
+    }
+    else
+    {
+        <form asp-action="@(Model.IsSaved ? "Unsave" : "Save")" asp-route-id="@job.Id" method="post"><button class="btn btn-sm btn-outline-primary">@(Model.IsSaved ? "Unsave" : "Save")</button></form>
+        <form asp-action="Dismiss" asp-route-id="@job.Id" method="post"><button class="btn btn-sm btn-outline-danger">Dismiss</button></form>
+    }
+    @if (Model.IsSaved) { <span class="badge text-bg-info align-self-center">Saved</span> }
+    @if (Model.IsDismissed) { <span class="badge text-bg-dark align-self-center">Dismissed</span> }
 </div>
 <div class="card"><div class="card-body" style="white-space: pre-wrap">@job.Description</div></div>

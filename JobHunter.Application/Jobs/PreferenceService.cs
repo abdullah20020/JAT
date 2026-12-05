@@ -41,6 +41,17 @@ public class PreferenceService(IAppDbContext db)
         return (true, null);
     }
 
+    /// <summary>Sets the minimum match score (notification and application threshold) on all of the user's profiles.</summary>
+    public async Task<(bool Ok, string? Error)> SetThresholdForAllAsync(string userId, int score, CancellationToken ct = default)
+    {
+        if (score is < 1 or > 100) return (false, "The minimum score must be between 1 and 100.");
+        var all = await db.UserJobPreferences.Where(p => p.UserId == userId).ToListAsync(ct);
+        if (all.Count == 0) return (false, "Create a search profile first.");
+        foreach (var p in all) p.MinimumMatchScore = score;
+        await db.SaveChangesAsync(ct);
+        return (true, null);
+    }
+
     public async Task<bool> DeleteAsync(string userId, int id, CancellationToken ct = default)
     {
         var p = await db.UserJobPreferences.FirstOrDefaultAsync(x => x.Id == id && x.UserId == userId, ct);

@@ -65,9 +65,7 @@ public class JobDiscoveryService(
 
         // Many users may share the same search: run each distinct one once per source.
         var groups = profiles
-            .Select(p => (Pref: p, Criteria: new JobSearchCriteria(
-                JobFilter.SplitList(p.JobTitle), JobFilter.SplitList(p.Keywords),
-                JobFilter.SplitList(p.ExcludedKeywords), p.PreferredLocation, p.WorkMode)))
+            .Select(p => (Pref: p, Criteria: CriteriaFor(p)))
             .GroupBy(x => CriteriaKey(x.Criteria))
             .Select(g => new Group(g.First().Criteria, g.Key, g.Select(x => x.Pref.UserId).Distinct().ToList()))
             .ToList();
@@ -165,6 +163,13 @@ public class JobDiscoveryService(
         db.SearchExecutionLogs.RemoveRange(old);
         await db.SaveChangesAsync(ct);
     }
+
+    public static JobSearchCriteria CriteriaFor(UserJobPreference p) => new(
+        JobFilter.SplitList(p.JobTitle), JobFilter.SplitList(p.Keywords),
+        JobFilter.SplitList(p.ExcludedKeywords), p.PreferredLocation, p.WorkMode);
+
+    /// <summary>The log text of the search a profile produces. The dashboard uses it to find a user's own searches.</summary>
+    public static string KeyFor(UserJobPreference p) => CriteriaKey(CriteriaFor(p));
 
     /// <summary>A stable text for one search (job titles, keywords, exclusions, place, work mode). It holds no personal data.</summary>
     public static string CriteriaKey(JobSearchCriteria c) =>

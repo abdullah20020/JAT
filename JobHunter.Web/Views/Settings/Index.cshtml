@@ -35,6 +35,18 @@
     <button class="btn btn-primary">Save</button>
 </form>
 
+@{ var searchOn = (bool)ViewBag.SearchEnabled; }
+<div class="col-lg-7 mt-4"><div class="card"><div class="card-body">
+    <h2 class="h6">Automated searching</h2>
+    <p class="small text-muted mb-2">When on, JobHunter searches for jobs for your search profiles, reads your alert mailbox and scores new jobs against your CV in the background.
+        When paused, none of that is done for you until you resume.</p>
+    <form asp-action="SetSearch" method="post" class="d-flex align-items-center gap-3">
+        <input type="hidden" name="enabled" value="@(searchOn ? "false" : "true")" />
+        @if (searchOn) { <span class="badge text-bg-success">On</span> } else { <span class="badge text-bg-secondary">Paused</span> }
+        <button class="btn btn-outline-secondary btn-sm">@(searchOn ? "Pause automated searching" : "Resume automated searching")</button>
+    </form>
+</div></div></div>
+
 @{ var box = ViewBag.Mailbox as JobHunter.Domain.Entities.UserMailbox; }
 <hr class="my-4" />
 <div class="col-lg-7">

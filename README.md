@@ -121,6 +121,19 @@ user per run), so their ids, and any application that points at them, stay valid
 | `Matching:DeterministicShare` | 0.6 | Share of each criterion that comes from the rules (0.3-1.0). |
 | `Matching:RecommendAt` / `ConsiderAt` | 80 / 60 | Thresholds for the recommendation. |
 
+## Dashboard, saved and dismissed
+
+- The dashboard shows: total discovered jobs, new jobs (24 h), matching jobs (at or above your lowest active profile threshold),
+  strong matches (>= 80%), saved jobs, applications sent / pending approval / failed / interviews, your top 5 matches (source, percentage,
+  matched and missing skills, link to the original posting, Save and Dismiss buttons) and recent search activity.
+- **Recent search activity** lists only searches run for your own profiles (matched by their criteria); nothing about other users appears.
+- **Saved / dismissed** are personal. A dismissed job is hidden from your Jobs list, Matches list and dashboard counts (use the filter
+  "Dismissed" to see or restore it); saving a dismissed job restores it, dismissing a saved job unsaves it.
+- **Notify me from** sets the minimum match score on all of your search profiles at once (1-100).
+- **Automated searches** can be paused and resumed from the dashboard or Settings. While paused, nothing is searched, read from your
+  alert mailbox or matched for you.
+- Buttons that return you to a page only accept local addresses, so a crafted link cannot send you to another site.
+
 ## Searching, throttling and notifications
 
 The worker wakes every 5 minutes, but the same search is not repeated before its interval has passed, so provider quotas are not

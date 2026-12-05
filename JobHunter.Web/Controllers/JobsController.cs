@@ -7,19 +7,20 @@ using Microsoft.AspNetCore.Mvc;
 namespace JobHunter.Web.Controllers;
 
 [Authorize]
-public class JobsController(JobQueryService jobs, ManualJobService manual) : Controller
+public class JobsController(JobQueryService jobs, ManualJobService manual, JobStateService states) : Controller
 {
     private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
 
     public async Task<IActionResult> Index(
         string? search, string? company, string? location, EmploymentType? type, int? days,
-        int? minScore, ApplicationStatus? status, int page = 1, CancellationToken ct = default)
+        int? minScore, ApplicationStatus? status, JobListState state = JobListState.Active, int page = 1,
+        CancellationToken ct = default)
     {
         DateTime? since = days is > 0 ? DateTime.UtcNow.AddDays(-days.Value) : null;
         var result = await jobs.ListForUserAsync(UserId,
-            new UserJobFilter(minScore, status, company, location, type, since, search, page), ct);
+            new UserJobFilter(minScore, status, company, location, type, since, search, page, State: state), ct);
         ViewBag.Search = search; ViewBag.Company = company; ViewBag.Location = location; ViewBag.Type = type;
-        ViewBag.Days = days; ViewBag.MinScore = minScore; ViewBag.Status = status;
+        ViewBag.Days = days; ViewBag.MinScore = minScore; ViewBag.Status = status; ViewBag.State = state;
         return View(result);
     }
 
@@ -45,5 +46,22 @@ public class JobsController(JobQueryService jobs, ManualJobService manual) : Con
     {
         var item = await jobs.GetForUserAsync(UserId, id, ct);
         return item is null ? NotFound() : View(item);
+    }
+
+    // ---- Saved / dismissed. Database only; they act on the signed-in user's own state. ----
+
+    [HttpPost] public Task<IActionResult> Save(int id, string? returnUrl, CancellationToken ct) => Act(id, JobStateAction.Save, "Saved.", returnUrl, ct);
+    [HttpPost] public Task<IActionResult> Unsave(int id, string? returnUrl, CancellationToken ct) => Act(id, JobStateAction.Unsave, "Removed from saved.", returnUrl, ct);
+    [HttpPost] public Task<IActionResult> Dismiss(int id, string? returnUrl, CancellationToken ct) => Act(id, JobStateAction.Dismiss, "Dismissed. It is hidden from your lists; find it under Dismissed to restore it.", returnUrl, ct);
+    [HttpPost] public Task<IActionResult> Restore(int id, string? returnUrl, CancellationToken ct) => Act(id, JobStateAction.Restore, "Restored.", returnUrl, ct);
+
+    private async Task<IActionResult> Act(int id, JobStateAction action, string message, string? returnUrl, CancellationToken ct)
+    {
+        if (!await states.SetAsync(UserId, id, action, ct)) return NotFound();
+        TempData["Success"] = message;
+        // Only local addresses: a crafted link cannot send the user to another site.
+        return !string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl)
+            ? LocalRedirect(returnUrl)
+            : RedirectToAction(nameof(Details), new { id });
     }
 }

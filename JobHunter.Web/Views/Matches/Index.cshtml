@@ -1,7 +1,11 @@
 @using JobHunter.Application.Jobs
+@using JobHunter.Application.Matching
 @using JobHunter.Domain.Enums
-@model PagedResult<JobHunter.Domain.Entities.JobMatchResult>
-@{ ViewData["Title"] = "Matching Results"; }
+@model PagedResult<MatchListItem>
+@{
+    ViewData["Title"] = "Matching Results";
+    var state = (JobListState)ViewBag.State;
+}
 <h1 class="h3 mb-3">Matching Results <span class="text-muted fs-6">(@Model.Total)</span></h1>
 
 <form method="get" class="row g-2 mb-3">
@@ -21,23 +25,35 @@
             @foreach (var d in new[] { 1, 7, 30 }) { <option value="@d" selected="@(ViewBag.Days == d)">Last @d day(s)</option> }
         </select>
     </div>
+    <div class="col-md-2">
+        <select name="state" class="form-select" aria-label="Show">
+            <option value="Active" selected="@(state == JobListState.Active)">Not dismissed</option>
+            <option value="Saved" selected="@(state == JobListState.Saved)">Saved</option>
+            <option value="Dismissed" selected="@(state == JobListState.Dismissed)">Dismissed</option>
+            <option value="All" selected="@(state == JobListState.All)">All</option>
+        </select>
+    </div>
     <div class="col-md-2"><button class="btn btn-outline-primary w-100">Filter</button></div>
 </form>
 
 @if (Model.Items.Count == 0)
 {
-    <p class="text-muted">No matches yet. Upload and analyze a CV, create an active search profile, and wait for the next discovery run.</p>
+    <p class="text-muted">No matches here. Upload and analyze a CV, create an active search profile, and wait for the next discovery run.</p>
 }
 else
 {
     <div class="list-group mb-3">
-    @foreach (var r in Model.Items)
+    @foreach (var i in Model.Items)
     {
+        var r = i.Result;
         var badge = r.MatchScore >= 80 ? "success" : r.MatchScore >= 60 ? "warning" : "secondary";
-        <a asp-action="Details" asp-route-id="@r.Id" class="list-group-item list-group-item-action d-flex gap-3 align-items-center">
+        <a asp-action="Details" asp-route-id="@r.Id" class="list-group-item list-group-item-action d-flex gap-3 align-items-center @(i.IsDismissed ? "bg-light text-muted" : "")">
             <span class="badge text-bg-@badge fs-6" style="min-width:3.5rem">@r.MatchScore%</span>
             <span class="flex-grow-1">
-                <strong>@r.Job.Title</strong><br />
+                <strong>@r.Job.Title</strong>
+                <span class="badge text-bg-light border ms-1">@r.Job.Source</span>
+                @if (i.IsSaved) { <span class="badge text-bg-info">Saved</span> }
+                @if (i.IsDismissed) { <span class="badge text-bg-dark">Dismissed</span> }<br />
                 <span class="text-muted">@r.Job.CompanyName · @(r.Job.Location ?? "-")</span>
             </span>
             <small class="text-muted">@r.CreatedAt.ToString("yyyy-MM-dd")</small>
@@ -45,8 +61,8 @@ else
     }
     </div>
     <nav class="d-flex gap-2">
-        @if (Model.Page > 1) { <a class="btn btn-outline-secondary btn-sm" asp-route-page="@(Model.Page - 1)" asp-route-minScore="@ViewBag.MinScore" asp-route-company="@ViewBag.Company" asp-route-location="@ViewBag.Location" asp-route-type="@ViewBag.Type" asp-route-days="@ViewBag.Days">Previous</a> }
+        @if (Model.Page > 1) { <a class="btn btn-outline-secondary btn-sm" asp-route-page="@(Model.Page - 1)" asp-route-minScore="@ViewBag.MinScore" asp-route-company="@ViewBag.Company" asp-route-location="@ViewBag.Location" asp-route-type="@ViewBag.Type" asp-route-days="@ViewBag.Days" asp-route-state="@state">Previous</a> }
         <span class="align-self-center small text-muted">Page @Model.Page of @Model.Pages</span>
-        @if (Model.Page < Model.Pages) { <a class="btn btn-outline-secondary btn-sm" asp-route-page="@(Model.Page + 1)" asp-route-minScore="@ViewBag.MinScore" asp-route-company="@ViewBag.Company" asp-route-location="@ViewBag.Location" asp-route-type="@ViewBag.Type" asp-route-days="@ViewBag.Days">Next</a> }
+        @if (Model.Page < Model.Pages) { <a class="btn btn-outline-secondary btn-sm" asp-route-page="@(Model.Page + 1)" asp-route-minScore="@ViewBag.MinScore" asp-route-company="@ViewBag.Company" asp-route-location="@ViewBag.Location" asp-route-type="@ViewBag.Type" asp-route-days="@ViewBag.Days" asp-route-state="@state">Next</a> }
     </nav>
 }

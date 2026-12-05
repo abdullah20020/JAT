@@ -50,7 +50,7 @@ public class DashboardTests
         Assert.Equal(1, s.PendingApproval);
         Assert.Equal(1, s.FailedApplications);
         Assert.Equal(0, s.Interviews);               // the interview belongs to another user
-        Assert.Equal(90, s.TopMatches[0].MatchScore);
+        Assert.Equal(90, s.TopMatches[0].Score);
         Assert.Single(s.AwaitingApproval);
     }
 

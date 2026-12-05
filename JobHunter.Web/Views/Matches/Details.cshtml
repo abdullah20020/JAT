@@ -41,7 +41,22 @@
         @if (!string.IsNullOrEmpty(d?.Recommendation)) { <span class="badge text-bg-@recCss">@d!.Recommendation</span> }
     </div>
 </div>
-<a asp-controller="Jobs" asp-action="Details" asp-route-id="@Model.JobId" class="btn btn-outline-secondary btn-sm mb-3">View job</a>
+@{ var saved = (bool)ViewBag.IsSaved; var dismissed = (bool)ViewBag.IsDismissed; var back = Context.Request.Path.ToString(); }
+<div class="d-flex flex-wrap gap-2 mb-3">
+    <a asp-controller="Jobs" asp-action="Details" asp-route-id="@Model.JobId" class="btn btn-outline-secondary btn-sm">View job</a>
+    @if (!string.IsNullOrEmpty(Model.Job.JobUrl)) { <a href="@Model.Job.JobUrl" target="_blank" rel="noopener noreferrer" class="btn btn-outline-secondary btn-sm">Original posting</a> }
+    @if (dismissed)
+    {
+        <form asp-controller="Jobs" asp-action="Restore" asp-route-id="@Model.JobId" method="post"><input type="hidden" name="returnUrl" value="@back" /><button class="btn btn-sm btn-outline-secondary">Restore</button></form>
+        <span class="badge text-bg-dark align-self-center">Dismissed</span>
+    }
+    else
+    {
+        <form asp-controller="Jobs" asp-action="@(saved ? "Unsave" : "Save")" asp-route-id="@Model.JobId" method="post"><input type="hidden" name="returnUrl" value="@back" /><button class="btn btn-sm btn-outline-primary">@(saved ? "Unsave" : "Save")</button></form>
+        <form asp-controller="Jobs" asp-action="Dismiss" asp-route-id="@Model.JobId" method="post"><input type="hidden" name="returnUrl" value="@back" /><button class="btn btn-sm btn-outline-danger">Dismiss</button></form>
+        @if (saved) { <span class="badge text-bg-info align-self-center">Saved</span> }
+    }
+</div>
 
 <div class="row g-3">
     <div class="col-md-6"><div class="card h-100"><div class="card-body">

@@ -17,6 +17,7 @@ public class SettingsController(UserManager<ApplicationUser> users, IEmailSender
         ViewBag.EmailConfigured = email.IsConfigured;
         ViewBag.DailyCap = JobApplicationService.MaxAutoSendsPerDay;
         ViewBag.Mailbox = await mailboxes.GetAsync(user.Id);
+        ViewBag.SearchEnabled = user.SearchEnabled;
         return View(user);
     }
 
@@ -38,6 +39,19 @@ public class SettingsController(UserManager<ApplicationUser> users, IEmailSender
         var result = await users.UpdateAsync(user);
         TempData[result.Succeeded ? "Success" : "Error"] = result.Succeeded ? "Settings saved." : "Could not save settings.";
         return RedirectToAction(nameof(Index));
+    }
+
+    /// <summary>Pauses or resumes background searching, alert-mailbox reading and matching for this user.</summary>
+    [HttpPost]
+    public async Task<IActionResult> SetSearch(bool enabled, string? returnUrl)
+    {
+        var user = await users.GetUserAsync(User);
+        if (user is null) return Challenge();
+        user.SearchEnabled = enabled;
+        var result = await users.UpdateAsync(user);
+        TempData[result.Succeeded ? "Success" : "Error"] = !result.Succeeded ? "Could not change the setting."
+            : enabled ? "Automated searches are on." : "Automated searches are paused. Nothing new will be searched, read or matched for you until you resume.";
+        return !string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : RedirectToAction(nameof(Index));
     }
 
     [HttpPost]

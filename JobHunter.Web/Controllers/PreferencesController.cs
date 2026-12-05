@@ -37,6 +37,15 @@ public class PreferencesController(PreferenceService prefs) : Controller
         return RedirectToAction(nameof(Index));
     }
 
+    /// <summary>The "notify me from" score, applied to all of the user's search profiles.</summary>
+    [HttpPost]
+    public async Task<IActionResult> SetThreshold(int score, string? returnUrl, CancellationToken ct)
+    {
+        var (ok, error) = await prefs.SetThresholdForAllAsync(UserId, score, ct);
+        if (ok) TempData["Success"] = $"Minimum match score set to {score}% on all your search profiles."; else TempData["Error"] = error;
+        return !string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : RedirectToAction(nameof(Index));
+    }
+
     [HttpPost]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {

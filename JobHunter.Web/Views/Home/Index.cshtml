@@ -1,14 +1,35 @@
 @using JobHunter.Application.Dashboard
+@using JobHunter.Application.Jobs
 @using JobHunter.Domain.Enums
 @model DashboardStats
 @{ ViewData["Title"] = "Dashboard"; }
-<h1 class="h3 mb-4">Dashboard</h1>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h3 mb-0">Dashboard</h1>
+    <div class="d-flex flex-wrap gap-2">
+        <a asp-controller="Preferences" asp-action="Index" class="btn btn-outline-primary btn-sm">Search preferences</a>
+        <a asp-controller="Jobs" asp-action="Add" class="btn btn-outline-secondary btn-sm">Add a job</a>
+    </div>
+</div>
+
+@if (!Model.SearchEnabled)
+{
+    <div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span><strong>Automated searches are paused.</strong> Nothing new is searched, read from your mailbox or matched for you.</span>
+        <form asp-controller="Settings" asp-action="SetSearch" method="post">
+            <input type="hidden" name="enabled" value="true" /><input type="hidden" name="returnUrl" value="/" />
+            <button class="btn btn-sm btn-warning">Resume</button>
+        </form>
+    </div>
+}
 
 <div class="row g-3 mb-4">
     @foreach (var (label, value, link, hint) in new (string, int, string, string?)[] {
         ("Total discovered jobs", Model.TotalDiscovered, Url.Action("Index", "Jobs")!, null),
         ("New jobs (24h)", Model.NewJobs, Url.Action("Index", "Jobs", new { days = 1 })!, null),
-        ("Matching jobs", Model.MatchingJobs, Url.Action("Index", "Matches", new { minScore = Model.MatchThreshold })!, $"score ≥ {Model.MatchThreshold}%"),
+        ("Matching jobs", Model.MatchingJobs, Url.Action("Index", "Matches", new { minScore = Model.MatchThreshold })!, $"score ≥ {Model.MatchThreshold}% (your threshold)"),
+        ("Strong matches", Model.StrongMatches, Url.Action("Index", "Matches", new { minScore = DashboardService.StrongScore })!, $"score ≥ {DashboardService.StrongScore}%"),
+        ("Saved jobs", Model.SavedJobs, Url.Action("Index", "Jobs", new { state = JobListState.Saved })!, null),
         ("Applications sent", Model.ApplicationsSent, Url.Action("Index", "Applications", new { status = ApplicationStatus.Applied })!, null),
         ("Pending approval", Model.PendingApproval, Url.Action("Index", "Applications", new { status = ApplicationStatus.PendingApproval })!, null),
         ("Failed applications", Model.FailedApplications, Url.Action("Index", "Applications", new { status = ApplicationStatus.Failed })!, null),
@@ -26,6 +47,71 @@
     }
 </div>
 
+<div class="row g-3 mb-4">
+    <div class="col-lg-6"><div class="card h-100"><div class="card-body">
+        <h2 class="h6">Notify me from</h2>
+        <form asp-controller="Preferences" asp-action="SetThreshold" method="post" class="d-flex align-items-center gap-2">
+            <input type="hidden" name="returnUrl" value="/" />
+            <div class="input-group" style="max-width:11rem">
+                <input type="number" name="score" min="1" max="100" value="@Model.MatchThreshold" class="form-control" aria-label="Minimum match score" />
+                <span class="input-group-text">%</span>
+            </div>
+            <button class="btn btn-outline-primary btn-sm">Set</button>
+        </form>
+        <div class="small text-muted mt-1">New matches at or above this score notify you. Applies to all your search profiles.</div>
+    </div></div></div>
+    <div class="col-lg-6"><div class="card h-100"><div class="card-body">
+        <h2 class="h6">Automated searches</h2>
+        <div class="d-flex align-items-center gap-3">
+            @if (Model.SearchEnabled) { <span class="badge text-bg-success">On</span> } else { <span class="badge text-bg-secondary">Paused</span> }
+            <form asp-controller="Settings" asp-action="SetSearch" method="post">
+                <input type="hidden" name="enabled" value="@(Model.SearchEnabled ? "false" : "true")" /><input type="hidden" name="returnUrl" value="/" />
+                <button class="btn btn-outline-secondary btn-sm">@(Model.SearchEnabled ? "Pause" : "Resume")</button>
+            </form>
+        </div>
+        <div class="small text-muted mt-1">Searching, alert-mailbox reading and matching run in the background every few minutes.</div>
+    </div></div></div>
+</div>
+
+<h2 class="h5">Top matches</h2>
+@if (Model.TopMatches.Count == 0)
+{
+    <p class="text-muted">No matches yet. Upload a CV, add a search profile and wait for the next discovery run (every 5 minutes).</p>
+}
+else
+{
+    <div class="list-group mb-4">
+    @foreach (var m in Model.TopMatches)
+    {
+        var badge = m.Score >= 80 ? "success" : m.Score >= 60 ? "warning" : "secondary";
+        <div class="list-group-item">
+            <div class="d-flex flex-wrap gap-3 align-items-start">
+                <span class="badge text-bg-@badge fs-6" style="min-width:3.5rem">@m.Score%</span>
+                <div class="flex-grow-1">
+                    <a asp-controller="Matches" asp-action="Details" asp-route-id="@m.MatchId" class="fw-semibold">@m.Title</a>
+                    <span class="badge text-bg-light border ms-1">@m.Source</span>
+                    @if (m.IsSaved) { <span class="badge text-bg-info">Saved</span> }
+                    <div class="text-muted small">@m.Company · @(m.Location ?? "-")</div>
+                    <div class="mt-1">
+                        @foreach (var s in m.MatchingSkills) { <span class="badge text-bg-success me-1">@s</span> }
+                        @foreach (var s in m.MissingSkills) { <span class="badge text-bg-warning me-1">missing: @s</span> }
+                    </div>
+                </div>
+                <div class="d-flex gap-1">
+                    @if (!string.IsNullOrEmpty(m.JobUrl)) { <a href="@m.JobUrl" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary">Original posting</a> }
+                    <form asp-controller="Jobs" asp-action="@(m.IsSaved ? "Unsave" : "Save")" asp-route-id="@m.JobId" method="post">
+                        <input type="hidden" name="returnUrl" value="/" /><button class="btn btn-sm btn-outline-primary">@(m.IsSaved ? "Unsave" : "Save")</button>
+                    </form>
+                    <form asp-controller="Jobs" asp-action="Dismiss" asp-route-id="@m.JobId" method="post">
+                        <input type="hidden" name="returnUrl" value="/" /><button class="btn btn-sm btn-outline-danger">Dismiss</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    }
+    </div>
+}
+
 <div class="row g-3">
     <div class="col-lg-6"><div class="card h-100"><div class="card-body">
         <h2 class="h6">Awaiting your approval</h2>
@@ -39,14 +125,24 @@
         </ul>
     </div></div></div>
     <div class="col-lg-6"><div class="card h-100"><div class="card-body">
-        <h2 class="h6">Top matches</h2>
-        @if (Model.TopMatches.Count == 0) { <span class="text-muted small">No matches yet. Upload a CV, add a search profile and wait for the next discovery run (every 5 minutes).</span> }
-        <ul class="list-unstyled mb-0">
-        @foreach (var m in Model.TopMatches)
+        <h2 class="h6">Recent search activity</h2>
+        @if (Model.RecentSearches.Count == 0) { <span class="text-muted small">No searches have run for your profiles yet.</span> }
+        else
         {
-            <li class="d-flex justify-content-between py-1"><span>@m.Job.Title <span class="text-muted">· @m.Job.CompanyName</span></span>
-                <a asp-controller="Matches" asp-action="Details" asp-route-id="@m.Id"><span class="badge text-bg-@(m.MatchScore >= 80 ? "success" : "secondary")">@m.MatchScore%</span></a></li>
+            <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+                <thead><tr><th>When (UTC)</th><th>Source</th><th>Search</th><th class="text-end">Found</th><th class="text-end">New</th></tr></thead>
+                <tbody>
+                @foreach (var s in Model.RecentSearches)
+                {
+                    <tr>
+                        <td class="text-nowrap small">@s.StartedAt.ToString("MM-dd HH:mm")</td>
+                        <td>@s.Source @if (s.Status == SearchStatus.Failed) { <span class="badge text-bg-danger">failed</span> }</td>
+                        <td class="small text-truncate" style="max-width:10rem">@s.Search</td>
+                        <td class="text-end">@s.ResultCount</td><td class="text-end">@s.NewJobCount</td>
+                    </tr>
+                }
+                </tbody>
+            </table></div>
         }
-        </ul>
     </div></div></div>
 </div>

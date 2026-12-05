@@ -20,6 +20,7 @@ public static class DependencyInjection
         services.AddScoped<JobDiscoveryService>();
         services.AddScoped<JobQueryService>();
         services.AddScoped<ManualJobService>();
+        services.AddScoped<JobStateService>();
         services.AddScoped<MailboxService>();
         services.AddScoped<NotificationService>();
         services.AddScoped<AlertSyncService>();
